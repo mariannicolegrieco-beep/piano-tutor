@@ -941,17 +941,14 @@ function aggiornaMetronomo() {
 }
 
 async function applicaNuovoSpartito(xmlTesto) {
-    if (typeof caricaSpartitoXML === 'function') {
-        await caricaSpartitoXML(xmlTesto);
-    } else if (typeof caricaSpartito === 'function') {
-        await caricaSpartito(xmlTesto);
+    if (typeof caricaSpartitoInOSMD === 'function') {
+        await caricaSpartitoInOSMD(xmlTesto);
     } else if (typeof osmd !== 'undefined' && osmd) {
         await osmd.load(xmlTesto);
         osmd.render();
-        if (typeof estraiPassiDaOSMD === 'function') estraiPassiDaOSMD();
-        if (typeof vaiAlPasso === 'function') vaiAlPasso(0);
     }
 }
+
 const selectBrano = document.getElementById('selectBranoPronto');
 const btnEliminaBrano = document.getElementById('btnEliminaBrano');
 
