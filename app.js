@@ -1414,3 +1414,48 @@ controllaSessioneUtente();
 
     window.addEventListener('load', () => setTimeout(aggiungiOcchiolinoPassword, 200));
 })();
+// === PANNELLO ADMIN INTERNO (SENZA NUOVE FINESTRE O BARRE BIANCHE) ===
+(function () {
+    function collegaAdminInterno() {
+        const btnUtenti = document.getElementById('btn-pannello-admin');
+        if (!btnUtenti || btnUtenti.dataset.modalePronta) return;
+        btnUtenti.dataset.modalePronta = "1";
+
+        const urlAdmin = "https://" + "granata" + ".pythonanywhere.com" + "/piano-admin";
+
+        btnUtenti.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
+            let overlay = document.getElementById('modale-admin-interna');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'modale-admin-interna';
+                overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.88);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;';
+                overlay.innerHTML = `
+                    <div style="background:#0f172a;width:100%;max-width:900px;height:88vh;border-radius:14px;border:1px solid #334155;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+                        <div style="padding:12px 18px;background:#1e293b;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;">
+                            <strong style="color:white;font-size:16px;">👑 Gestione Utenti Piano Tutor</strong>
+                            <button id="chiudi-modale-admin" type="button" style="background:#ef4444;color:white;border:none;border-radius:8px;padding:7px 14px;font-weight:bold;cursor:pointer;">✕ Chiudi e Torna a Piano Tutor</button>
+                        </div>
+                        <iframe id="iframe-admin-piano" src="${urlAdmin}" style="flex:1;width:100%;border:none;background:#0f172a;"></iframe>
+                    </div>
+                `;
+                document.body.appendChild(overlay);
+
+                overlay.querySelector('#chiudi-modale-admin').addEventListener('click', () => {
+                    overlay.style.display = 'none';
+                });
+                overlay.addEventListener('click', (ev) => {
+                    if (ev.target === overlay) overlay.style.display = 'none';
+                });
+            } else {
+                overlay.querySelector('#iframe-admin-piano').src = urlAdmin;
+                overlay.style.display = 'flex';
+            }
+        }, true);
+    }
+
+    window.addEventListener('load', () => setTimeout(collegaAdminInterno, 300));
+})();
+
