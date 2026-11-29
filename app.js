@@ -1383,3 +1383,34 @@ controllaSessioneUtente();
 
     window.addEventListener('load', () => setTimeout(inizializzaRicercaBrani, 400));
 })();
+// === OCCHIOLINO MOSTRA/NASCONDI PASSWORD ===
+(function () {
+    function aggiungiOcchiolinoPassword() {
+        const inputPass = document.getElementById('auth-password');
+        if (!inputPass || !inputPass.parentElement || document.getElementById('btn-occhio-pass')) return;
+
+        const wrapper = document.createElement('div');
+        wrapper.style.cssText = 'position:relative;display:flex;align-items:center;width:100%;';
+        inputPass.parentElement.insertBefore(wrapper, inputPass);
+        wrapper.appendChild(inputPass);
+
+        inputPass.style.paddingRight = '38px';
+
+        const btnOcchio = document.createElement('button');
+        btnOcchio.id = 'btn-occhio-pass';
+        btnOcchio.type = 'button';
+        btnOcchio.textContent = '👁️';
+        btnOcchio.title = 'Mostra o nascondi password';
+        btnOcchio.style.cssText = 'position:absolute;right:8px;background:transparent;border:none;cursor:pointer;font-size:17px;padding:4px;line-height:1;';
+
+        btnOcchio.addEventListener('click', () => {
+            const visibile = inputPass.type === 'text';
+            inputPass.type = visibile ? 'password' : 'text';
+            btnOcchio.textContent = visibile ? '👁️' : '🙈';
+        });
+
+        wrapper.appendChild(btnOcchio);
+    }
+
+    window.addEventListener('load', () => setTimeout(aggiungiOcchiolinoPassword, 200));
+})();
