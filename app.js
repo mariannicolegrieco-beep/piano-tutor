@@ -1506,3 +1506,34 @@ controllaSessioneUtente();
     window.addEventListener('load', () => setTimeout(collegaAdminInterno, 300));
 })();
 
+// === PULSANTE RIPRISTINA BRANI BASE ===
+(function () {
+    function creaTastoRipristinaBase() {
+        const btnCestino = document.getElementById('btnEliminaBrano');
+        if (!btnCestino || !btnCestino.parentElement || document.getElementById('btn-ripristina-base')) return;
+
+        const btnRipristina = document.createElement('button');
+        btnRipristina.id = 'btn-ripristina-base';
+        btnRipristina.type = 'button';
+        btnRipristina.textContent = '↺ Brani base';
+        btnRipristina.title = 'Mostra di nuovo i brani base predefiniti';
+        btnRipristina.style.cssText = 'padding:5px 9px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#38bdf8;font-size:12px;font-weight:bold;cursor:pointer;margin-left:4px;';
+
+        function aggiornaVisibilita() {
+            const nascosti = JSON.parse(localStorage.getItem('pianoTutorBaseNascosti') || '[]');
+            btnRipristina.style.display = nascosti.length > 0 ? 'inline-block' : 'none';
+        }
+
+        btnRipristina.addEventListener('click', () => {
+            localStorage.removeItem('pianoTutorBaseNascosti');
+            if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
+            aggiornaVisibilita();
+        });
+
+        btnCestino.addEventListener('click', () => setTimeout(aggiornaVisibilita, 100));
+        btnCestino.insertAdjacentElement('afterend', btnRipristina);
+        aggiornaVisibilita();
+    }
+
+    window.addEventListener('load', () => setTimeout(creaTastoRipristinaBase, 500));
+})();
