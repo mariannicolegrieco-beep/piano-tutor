@@ -1336,15 +1336,18 @@ controllaSessioneUtente();
 // === RICERCA RAPIDA BRANI NEL MENU A TENDINA ===
 (function () {
     function inizializzaRicercaBrani() {
-        const select = document.getElementById('selectBranoPronto');
-        if (!select || !select.parentElement || document.getElementById('cerca-brano-input')) return;
+             const select = document.getElementById('selectBranoPronto');
+     if (!select || !select.parentElement || document.getElementById('cerca-brano-input')) return;
 
-        const inputFiltro = document.createElement('input');
-        inputFiltro.id = 'cerca-brano-input';
-        inputFiltro.type = 'search';
-        inputFiltro.placeholder = '🔍 Cerca brano...';
-        inputFiltro.title = 'Filtra i brani nella lista';
-        inputFiltro.style.cssText = 'padding:5px 8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:13px;width:135px;margin-right:4px;';
+     select.style.minWidth = '200px';
+     select.style.maxWidth = '260px';
+
+     const inputFiltro = document.createElement('input');
+     inputFiltro.id = 'cerca-brano-input';
+     inputFiltro.type = 'search';
+     inputFiltro.placeholder = '🔍 Cerca...';
+     inputFiltro.title = 'Filtra i brani nella lista';
+     inputFiltro.style.cssText = 'padding:5px 8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:13px;width:105px;margin-right:4px;';
 
         select.insertAdjacentElement('beforebegin', inputFiltro);
 
