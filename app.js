@@ -1027,6 +1027,9 @@ if (selectBrano) {
             if (libreriaBrani[chiave]) await applicaNuovoSpartito(libreriaBrani[chiave]);
         }
     });
+     if (selectBrano.options.length > 0 && selectBrano.value.startsWith('RECENTE_')) {
+        setTimeout(() => selectBrano.dispatchEvent(new Event('change')), 600);
+    }   
 }
 
 const inputFileSpartito = document.getElementById('input-spartito');
