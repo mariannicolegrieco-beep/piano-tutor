@@ -1256,8 +1256,9 @@ controllaSessioneUtente();
         }
     ];
 
-    function creaGuida() {
-        const refBtn = document.getElementById('btn-ascolta') || document.getElementById('btn-play');
+        function creaGuida() {
+        const btnEsci = document.getElementById('btn-logout-piano');
+        const refBtn = btnEsci || document.getElementById('btn-ascolta') || document.getElementById('btn-play');
         if (!refBtn || !refBtn.parentElement || document.getElementById('btn-guida')) return;
 
         const btnGuida = document.createElement('button');
@@ -1265,7 +1266,11 @@ controllaSessioneUtente();
         btnGuida.className = refBtn.className;
         btnGuida.textContent = "❓ Guida";
         btnGuida.title = "Apri le istruzioni e cerca funzioni";
-        refBtn.insertAdjacentElement('afterend', btnGuida);
+        if (btnEsci) {
+            btnEsci.insertAdjacentElement('beforebegin', btnGuida);
+        } else {
+            refBtn.insertAdjacentElement('afterend', btnGuida);
+        }
 
         const overlay = document.createElement('div');
         overlay.id = 'modale-guida';
