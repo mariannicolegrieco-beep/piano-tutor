@@ -1416,10 +1416,12 @@ controllaSessioneUtente();
 })();
 // === PANNELLO ADMIN INTERNO (SENZA NUOVE FINESTRE O BARRE BIANCHE) ===
 (function () {
-    function collegaAdminInterno() {
-        const btnUtenti = document.getElementById('btn-pannello-admin');
-        if (!btnUtenti || btnUtenti.dataset.modalePronta) return;
-        btnUtenti.dataset.modalePronta = "1";
+     function collegaAdminInterno() {
+     const btnUtenti = document.getElementById('btn-pannello-admin') || Array.from(document.querySelectorAll('button, a')).find(el => el.textContent && el.textContent.includes('Utenti'));
+     if (!btnUtenti || btnUtenti.dataset.modalePronta) return;
+     btnUtenti.dataset.modalePronta = "1";
+     btnUtenti.removeAttribute('onclick');
+     btnUtenti.onclick = null;
 
         const urlAdmin = "https://" + "granata" + ".pythonanywhere.com" + "/piano-admin";
 
