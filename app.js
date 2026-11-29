@@ -1399,14 +1399,14 @@ controllaSessioneUtente();
         const btnOcchio = document.createElement('button');
         btnOcchio.id = 'btn-occhio-pass';
         btnOcchio.type = 'button';
-        btnOcchio.textContent = '👁️';
+       btnOcchio.textContent = '🙈';
         btnOcchio.title = 'Mostra o nascondi password';
         btnOcchio.style.cssText = 'position:absolute;right:8px;background:transparent;border:none;cursor:pointer;font-size:17px;padding:4px;line-height:1;';
 
         btnOcchio.addEventListener('click', () => {
             const visibile = inputPass.type === 'text';
             inputPass.type = visibile ? 'password' : 'text';
-            btnOcchio.textContent = visibile ? '👁️' : '🙈';
+            btnOcchio.textContent = visibile ? '🙈' : '🐵';
         });
 
         wrapper.appendChild(btnOcchio);
