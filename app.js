@@ -113,14 +113,42 @@ inputSpartito.addEventListener('change', (evento) => {
     const file = evento.target.files.item(0);
     if (!file) return;
 
+    const nomePulito = file.name.replace(/\.(xml|musicxml|mxl)$/i, '');
     testoStato.textContent = "Caricamento di " + file.name + "...";
     const reader = new FileReader();
 
+    reader.onload = async (e) => {
+        const contenuto = e.target.result;
+        await caricaSpartitoInOSMD(contenuto);
+
+        try {
+            let recenti = JSON.parse(localStorage.getItem('pianoTutorRecenti') || '[]');
+            recenti = recenti.filter(r => r.nome !== nomePulito);
+            recenti.unshift({ nome: nomePulito, xml: contenuto });
+            if (recenti.length > 30) recenti = recenti.slice(0, 30);
+            localStorage.setItem('pianoTutorRecenti', JSON.stringify(recenti));
+
+            if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
+            const sel = document.getElementById('selectBranoPronto');
+            if (sel) sel.value = 'RECENTE_0';
+
+            // Salva anche sul cloud se l'utente è loggato
+            const emailUtente = localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail');
+            if (emailUtente) {
+                fetch("https://" + "granata" + ".pythonanywhere.com" + "/api/piano-salva-spartito", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email: emailUtente, titolo: nomePulito, contenuto: contenuto })
+                }).catch(() => {});
+            }
+        } catch (err) {
+            console.warn("Errore salvataggio lista brani:", err);
+        }
+    };
+
     if (file.name.toLowerCase().endsWith('.mxl')) {
-        reader.onload = (e) => caricaSpartitoInOSMD(e.target.result);
         reader.readAsBinaryString(file);
     } else {
-        reader.onload = (e) => caricaSpartitoInOSMD(e.target.result);
         reader.readAsText(file);
     }
 });
