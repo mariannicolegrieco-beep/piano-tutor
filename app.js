@@ -1341,6 +1341,8 @@ controllaSessioneUtente();
 
      select.style.minWidth = '200px';
      select.style.maxWidth = '260px';
+     select.style.color = '#f8fafc';
+     select.style.backgroundColor = '#0f172a';
 
      const inputFiltro = document.createElement('input');
      inputFiltro.id = 'cerca-brano-input';
