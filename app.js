@@ -121,28 +121,37 @@ inputSpartito.addEventListener('change', (evento) => {
         const contenuto = e.target.result;
         await caricaSpartitoInOSMD(contenuto);
 
+        // Salva subito nel menu rapido (se ci sta) e soprattutto sul Cloud
         try {
             let recenti = JSON.parse(localStorage.getItem('pianoTutorRecenti') || '[]');
             recenti = recenti.filter(r => r.nome !== nomePulito);
             recenti.unshift({ nome: nomePulito, xml: contenuto });
-            if (recenti.length > 30) recenti = recenti.slice(0, 30);
-            localStorage.setItem('pianoTutorRecenti', JSON.stringify(recenti));
-
+            if (recenti.length > 20) recenti = recenti.slice(0, 20);
+            try {
+                localStorage.setItem('pianoTutorRecenti', JSON.stringify(recenti));
+            } catch (quotaErr) {
+                // Se il file è grande (es. >500 KB), tiene in localStorage solo l'ultimo brano
+                localStorage.setItem('pianoTutorRecenti', JSON.stringify([{ nome: nomePulito, xml: contenuto }]));
+            }
             if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
             const sel = document.getElementById('selectBranoPronto');
             if (sel) sel.value = 'RECENTE_0';
+        } catch (err) {
+            console.warn("Memoria locale piena, uso il Cloud:", err);
+        }
 
-            // Salva anche sul cloud se l'utente è loggato
-            const emailUtente = localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail');
-            if (emailUtente) {
-                fetch("https://" + "granata" + ".pythonanywhere.com" + "/api/piano-salva-spartito", {
+        // Salva sul Cloud PythonAnywhere (funziona anche per file grandi!)
+        const emailUtente = localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail');
+        if (emailUtente) {
+            try {
+                await fetch("https://" + "granata" + ".pythonanywhere.com" + "/api/piano-salva-spartito", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ email: emailUtente, titolo: nomePulito, contenuto: contenuto })
-                }).catch(() => {});
+                });
+            } catch (cloudErr) {
+                console.warn("Errore salvataggio cloud:", cloudErr);
             }
-        } catch (err) {
-            console.warn("Errore salvataggio lista brani:", err);
         }
     };
 
