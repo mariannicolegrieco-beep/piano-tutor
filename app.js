@@ -1004,18 +1004,25 @@ if (selectBrano) {
 const inputFileSpartito = document.getElementById('input-spartito');
 if (inputFileSpartito) {
     inputFileSpartito.addEventListener('change', (e) => {
-        const file = e.target.files;
+        const file = e.target.files.item(0);
         if (!file) return;
         const nomePulito = file.name.replace(/\.(xml|musicxml|mxl)$/i, '');
+        const isMxl = /\.mxl$/i.test(file.name);
         const reader = new FileReader();
+
         reader.onload = (ev) => {
-            const testo = ev.target.result;
-            if (typeof testo === 'string' && testo.includes('<score-partwise')) {
+            const contenuto = ev.target.result;
+            const valido = (typeof contenuto === 'string') && (
+                contenuto.includes('<score-partwise') ||
+                contenuto.includes('<score-timewise') ||
+                contenuto.startsWith('data:')
+            );
+            if (valido) {
                 try {
                     let recenti = JSON.parse(localStorage.getItem('pianoTutorRecenti') || '[]');
                     recenti = recenti.filter(r => r.nome !== nomePulito);
-                    recenti.unshift({ nome: nomePulito, xml: testo });
-                    if (recenti.length > 5) recenti = recenti.slice(0, 5);
+                    recenti.unshift({ nome: nomePulito, xml: contenuto });
+                    if (recenti.length > 30) recenti = recenti.slice(0, 30);
                     localStorage.setItem('pianoTutorRecenti', JSON.stringify(recenti));
                     aggiornaMenuRecenti();
                     if (selectBrano) selectBrano.value = 'RECENTE_0';
@@ -1024,7 +1031,12 @@ if (inputFileSpartito) {
                 }
             }
         };
-        reader.readAsText(file);
+
+        if (isMxl) {
+            reader.readAsDataURL(file);
+        } else {
+            reader.readAsText(file);
+        }
     });
 }
 
