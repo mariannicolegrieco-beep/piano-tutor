@@ -1550,37 +1550,44 @@ controllaSessioneUtente();
 // === SINCRONIZZAZIONE CLOUD & SEPARAZIONE SPARTITI PER ACCOUNT ===
 (function () {
     const API_BASE = "https://" + "granata" + ".pythonanywhere.com";
+    let ultimaEmailSincronizzata = "";
 
-    function chiaveRecentiUtente() {
-        const email = (localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail') || '').trim().toLowerCase();
+    function getEmailAttiva() {
+        return (localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail') || '').trim().toLowerCase();
+    }
+
+    function chiaveRecentiUtente(email) {
         return email ? ('pianoTutorRecenti_' + email) : 'pianoTutorRecenti_ospite';
     }
 
-    async function scaricaSpartitiDalCloud() {
-        const email = (localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail') || '').trim().toLowerCase();
+    async function scaricaSpartitiDalCloud(email) {
         if (!email) return;
-
         try {
-            const res = await fetch(API_BASE + "/api/piano-spartiti?email=" + encodeURIComponent(email));
+            const res = await fetch(API_BASE + "/api/piano-spartiti", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: email })
+            });
             const data = await res.json();
-            const listaCloud = data.spartiti || data || [];
+            const listaCloud = data.spartiti || [];
 
             if (Array.isArray(listaCloud)) {
                 const formattati = listaCloud
                     .filter(s => s && (s.titolo || s.nome) && (s.contenuto || s.xml))
                     .map(s => ({
+                        id: s.id,
                         nome: s.titolo || s.nome,
                         xml: s.contenuto || s.xml
                     }));
 
                 try {
-                    localStorage.setItem(chiaveRecentiUtente(), JSON.stringify(formattati));
+                    localStorage.setItem(chiaveRecentiUtente(email), JSON.stringify(formattati));
                 } catch (e) {
                     if (formattati.length > 0) {
-                        localStorage.setItem(chiaveRecentiUtente(), JSON.stringify(formattati.slice(0, 5)));
+                        localStorage.setItem(chiaveRecentiUtente(email), JSON.stringify(formattati.slice(0, 5)));
                     }
                 }
-                localStorage.setItem('pianoTutorRecenti', localStorage.getItem(chiaveRecentiUtente()) || '[]');
+                localStorage.setItem('pianoTutorRecenti', localStorage.getItem(chiaveRecentiUtente(email)) || '[]');
                 if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
             }
         } catch (err) {
@@ -1588,22 +1595,24 @@ controllaSessioneUtente();
         }
     }
 
-    // All'avvio pulisce la chiave generica condivisa e carica quelli dell'utente loggato
-    window.addEventListener('load', () => {
-        const salvatiUtente = localStorage.getItem(chiaveRecentiUtente()) || '[]';
-        localStorage.setItem('pianoTutorRecenti', salvatiUtente);
-        if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
-        setTimeout(scaricaSpartitiDalCloud, 700);
-    });
+    // Controlla costantemente l'utente loggato: appena entri (o cambi account) scarica subito i suoi spartiti
+    setInterval(() => {
+        const emailCorrente = getEmailAttiva();
+        if (!emailCorrente) {
+            if (ultimaEmailSincronizzata !== "") {
+                ultimaEmailSincronizzata = "";
+                localStorage.setItem('pianoTutorRecenti', '[]');
+                if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
+            }
+            return;
+        }
 
-    // Quando si clicca su Accedi o Esci, aggiorna subito la lista personale
-    document.addEventListener('click', (e) => {
-        const id = e.target && e.target.id;
-        if (id === 'btn-logout-piano') {
-            localStorage.removeItem('pianoTutorRecenti');
+        if (emailCorrente !== ultimaEmailSincronizzata) {
+            ultimaEmailSincronizzata = emailCorrente;
+            const cacheLocale = localStorage.getItem(chiaveRecentiUtente(emailCorrente)) || '[]';
+            localStorage.setItem('pianoTutorRecenti', cacheLocale);
+            if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
+            scaricaSpartitiDalCloud(emailCorrente);
         }
-        if (id === 'btn-login-submit' || id === 'btn-accedi-piano') {
-            setTimeout(scaricaSpartitiDalCloud, 1200);
-        }
-    });
+    }, 800);
 })();
