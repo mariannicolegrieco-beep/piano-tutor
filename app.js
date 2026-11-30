@@ -1450,6 +1450,7 @@ controllaSessioneUtente();
         });
 
         btnCestino.addEventListener('click', () => setTimeout(aggiornaVisibilita, 100));
+        setInterval(aggiornaVisibilita, 800);
         btnCestino.insertAdjacentElement('afterend', btnRipristina);
         aggiornaVisibilita();
     }
