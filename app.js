@@ -1552,8 +1552,20 @@ controllaSessioneUtente();
     const API_BASE = "https://" + "granata" + ".pythonanywhere.com";
     let ultimaEmailSincronizzata = "";
 
-    function getEmailAttiva() {
-        return (localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail') || '').trim().toLowerCase();
+        function getEmailAttiva() {
+        const diretto = localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail');
+        if (diretto && diretto.includes('@')) return diretto.trim().toLowerCase();
+
+        for (const storage of [localStorage, sessionStorage]) {
+            for (let i = 0; i < storage.length; i++) {
+                const k = storage.key(i);
+                if (!k || k.startsWith('pianoTutorRecenti')) continue;
+                const val = storage.getItem(k) || '';
+                const match = val.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+                if (match) return match.trim().toLowerCase();
+            }
+        }
+        return '';
     }
 
     function chiaveRecentiUtente(email) {
