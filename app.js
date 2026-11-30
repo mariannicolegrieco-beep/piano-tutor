@@ -1546,3 +1546,64 @@ controllaSessioneUtente();
 
     window.addEventListener('load', () => setTimeout(creaTastoRipristinaBase, 500));
 })();
+
+// === SINCRONIZZAZIONE CLOUD & SEPARAZIONE SPARTITI PER ACCOUNT ===
+(function () {
+    const API_BASE = "https://" + "granata" + ".pythonanywhere.com";
+
+    function chiaveRecentiUtente() {
+        const email = (localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail') || '').trim().toLowerCase();
+        return email ? ('pianoTutorRecenti_' + email) : 'pianoTutorRecenti_ospite';
+    }
+
+    async function scaricaSpartitiDalCloud() {
+        const email = (localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail') || '').trim().toLowerCase();
+        if (!email) return;
+
+        try {
+            const res = await fetch(API_BASE + "/api/piano-spartiti?email=" + encodeURIComponent(email));
+            const data = await res.json();
+            const listaCloud = data.spartiti || data || [];
+
+            if (Array.isArray(listaCloud)) {
+                const formattati = listaCloud
+                    .filter(s => s && (s.titolo || s.nome) && (s.contenuto || s.xml))
+                    .map(s => ({
+                        nome: s.titolo || s.nome,
+                        xml: s.contenuto || s.xml
+                    }));
+
+                try {
+                    localStorage.setItem(chiaveRecentiUtente(), JSON.stringify(formattati));
+                } catch (e) {
+                    if (formattati.length > 0) {
+                        localStorage.setItem(chiaveRecentiUtente(), JSON.stringify(formattati.slice(0, 5)));
+                    }
+                }
+                localStorage.setItem('pianoTutorRecenti', localStorage.getItem(chiaveRecentiUtente()) || '[]');
+                if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
+            }
+        } catch (err) {
+            console.warn("Errore scaricamento spartiti dal cloud:", err);
+        }
+    }
+
+    // All'avvio pulisce la chiave generica condivisa e carica quelli dell'utente loggato
+    window.addEventListener('load', () => {
+        const salvatiUtente = localStorage.getItem(chiaveRecentiUtente()) || '[]';
+        localStorage.setItem('pianoTutorRecenti', salvatiUtente);
+        if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
+        setTimeout(scaricaSpartitiDalCloud, 700);
+    });
+
+    // Quando si clicca su Accedi o Esci, aggiorna subito la lista personale
+    document.addEventListener('click', (e) => {
+        const id = e.target && e.target.id;
+        if (id === 'btn-logout-piano') {
+            localStorage.removeItem('pianoTutorRecenti');
+        }
+        if (id === 'btn-login-submit' || id === 'btn-accedi-piano') {
+            setTimeout(scaricaSpartitiDalCloud, 1200);
+        }
+    });
+})();
