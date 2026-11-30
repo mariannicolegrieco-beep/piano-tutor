@@ -1547,19 +1547,19 @@ controllaSessioneUtente();
     window.addEventListener('load', () => setTimeout(creaTastoRipristinaBase, 500));
 })();
 
-// === SINCRONIZZAZIONE CLOUD & SEPARAZIONE SPARTITI PER ACCOUNT ===
+// === SINCRONIZZAZIONE CLOUD, SEPARAZIONE ACCOUNT E ULTIMO BRANO ===
 (function () {
     const API_BASE = "https://" + "granata" + ".pythonanywhere.com";
     let ultimaEmailSincronizzata = "";
 
-        function getEmailAttiva() {
+    function getEmailAttiva() {
         const diretto = localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail');
         if (diretto && diretto.includes('@')) return diretto.trim().toLowerCase();
 
         for (const storage of [localStorage, sessionStorage]) {
             for (let i = 0; i < storage.length; i++) {
                 const k = storage.key(i);
-                if (!k || k.startsWith('pianoTutorRecenti')) continue;
+                if (!k || k.startsWith('pianoTutorRecenti') || k.startsWith('pianoTutorUltimo')) continue;
                 const val = storage.getItem(k) || '';
                 const match = val.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
                 if (match) return match.trim().toLowerCase();
@@ -1568,8 +1568,12 @@ controllaSessioneUtente();
         return '';
     }
 
-    function chiaveRecentiUtente(email) {
+    function chiaveRecenti(email) {
         return email ? ('pianoTutorRecenti_' + email) : 'pianoTutorRecenti_ospite';
+    }
+
+    function chiaveUltimoBrano(email) {
+        return email ? ('pianoTutorUltimoBrano_' + email) : 'pianoTutorUltimoBrano_ospite';
     }
 
     async function scaricaSpartitiDalCloud(email) {
@@ -1593,21 +1597,113 @@ controllaSessioneUtente();
                     }));
 
                 try {
-                    localStorage.setItem(chiaveRecentiUtente(email), JSON.stringify(formattati));
+                    localStorage.setItem(chiaveRecenti(email), JSON.stringify(formattati));
                 } catch (e) {
                     if (formattati.length > 0) {
-                        localStorage.setItem(chiaveRecentiUtente(email), JSON.stringify(formattati.slice(0, 5)));
+                        localStorage.setItem(chiaveRecenti(email), JSON.stringify(formattati.slice(0, 5)));
                     }
                 }
-                localStorage.setItem('pianoTutorRecenti', localStorage.getItem(chiaveRecentiUtente(email)) || '[]');
+                localStorage.setItem('pianoTutorRecenti', localStorage.getItem(chiaveRecenti(email)) || '[]');
                 if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
+                ripristinaUltimoBrano(email);
             }
         } catch (err) {
             console.warn("Errore scaricamento spartiti dal cloud:", err);
         }
     }
 
-    // Controlla costantemente l'utente loggato: appena entri (o cambi account) scarica subito i suoi spartiti
+    function ripristinaUltimoBrano(email) {
+        const sel = document.getElementById('selectBranoPronto');
+        if (!sel || sel.options.length === 0) return;
+
+        const titoloSalvato = localStorage.getItem(chiaveUltimoBrano(email));
+        let opzioneTrovata = null;
+
+        if (titoloSalvato) {
+            opzioneTrovata = Array.from(sel.options).find(o => o.textContent.includes(titoloSalvato) || o.value === titoloSalvato);
+        }
+        if (!opzioneTrovata) {
+            opzioneTrovata = Array.from(sel.options).find(o => o.value.startsWith('RECENTE_')) || sel.options[0];
+        }
+
+        if (opzioneTrovata && sel.value !== opzioneTrovata.value) {
+            sel.value = opzioneTrovata.value;
+            sel.dispatchEvent(new Event('change'));
+        }
+    }
+
+    // Salva sul cloud anche quando si carica uno spartito dal PC (usando getEmailAttiva!)
+    const inp = document.getElementById('inputSpartito');
+    if (inp) {
+        inp.addEventListener('change', (ev) => {
+            const file = ev.target.files && ev.target.files.item(0);
+            const email = getEmailAttiva();
+            if (!file || !email) return;
+
+            const nomePulito = file.name.replace(/\.(xml|musicxml|mxl)$/i, '');
+            localStorage.setItem(chiaveUltimoBrano(email), nomePulito);
+
+            const r = new FileReader();
+            r.onload = async (e) => {
+                const contenuto = e.target.result;
+                try {
+                    await fetch(API_BASE + "/api/piano-salva-spartito", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ email: email, titolo: nomePulito, contenuto: contenuto })
+                    });
+                    setTimeout(() => scaricaSpartitiDalCloud(email), 400);
+                } catch (err) {}
+            };
+            if (file.name.toLowerCase().endsWith('.mxl')) r.readAsBinaryString(file);
+            else r.readAsText(file);
+        });
+    }
+
+    // Quando cambi brano dal menu a tendina, memorizza l'ultimo brano per questo utente
+    const selMenu = document.getElementById('selectBranoPronto');
+    if (selMenu) {
+        selMenu.addEventListener('change', () => {
+            const email = getEmailAttiva();
+            const opt = selMenu.options[selMenu.selectedIndex];
+            if (email && opt) {
+                const nomePulito = opt.textContent.replace(/^[🎵⭐]\s*/, '').trim();
+                localStorage.setItem(chiaveUltimoBrano(email), nomePulito);
+            }
+        });
+    }
+
+    // Quando clicchi sul cestino rosso, elimina SOLO dal tuo account (locale + Cloud)
+    const btnCestino = document.getElementById('btnEliminaBrano');
+    if (btnCestino) {
+        btnCestino.addEventListener('click', () => {
+            const email = getEmailAttiva();
+            const sel = document.getElementById('selectBranoPronto');
+            if (!email || !sel) return;
+
+            const val = sel.value;
+            if (val && val.startsWith('RECENTE_')) {
+                const idx = parseInt(val.replace('RECENTE_', ''), 10);
+                const listaAttuale = JSON.parse(localStorage.getItem(chiaveRecenti(email)) || '[]');
+                const branoDaEliminare = listaAttuale[idx];
+
+                if (branoDaEliminare && branoDaEliminare.id) {
+                    fetch(API_BASE + "/api/piano-elimina-spartito", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ email: email, id: branoDaEliminare.id })
+                    }).catch(() => {});
+                }
+            }
+
+            setTimeout(() => {
+                const aggiornata = localStorage.getItem('pianoTutorRecenti') || '[]';
+                localStorage.setItem(chiaveRecenti(email), aggiornata);
+            }, 150);
+        }, true);
+    }
+
+    // Controlla costantemente l'utente loggato per separare al 100% i profili
     setInterval(() => {
         const emailCorrente = getEmailAttiva();
         if (!emailCorrente) {
@@ -1621,10 +1717,10 @@ controllaSessioneUtente();
 
         if (emailCorrente !== ultimaEmailSincronizzata) {
             ultimaEmailSincronizzata = emailCorrente;
-            const cacheLocale = localStorage.getItem(chiaveRecentiUtente(emailCorrente)) || '[]';
+            const cacheLocale = localStorage.getItem(chiaveRecenti(emailCorrente)) || '[]';
             localStorage.setItem('pianoTutorRecenti', cacheLocale);
             if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
             scaricaSpartitiDalCloud(emailCorrente);
         }
-    }, 800);
+    }, 600);
 })();
