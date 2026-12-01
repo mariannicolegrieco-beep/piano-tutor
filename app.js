@@ -1019,18 +1019,21 @@ const inputFileSpartito = document.getElementById('input-spartito');
 if (inputFileSpartito) {
     inputFileSpartito.addEventListener('change', (e) => {
         const file = e.target.files.item(0);
+        if (!file) return;
         const email = getEmailProfilo();
-        if (!file || email === 'ospite') return;
         const nomePulito = file.name.replace(/\.(xml|musicxml|mxl)$/i, '');
         const reader = new FileReader();
         reader.onload = async (ev) => {
             const contenuto = ev.target.result;
-            await fetch('https://pythonanywhere.com', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: email, titolo: nomePulito, contenuto: contenuto })
-            }).catch(() => {});
-            localStorage.setItem('pianoTutorUltimoBrano_' + email, nomePulito);
-            if (typeof window.caricaProfiloUtenteCloud === 'function') await window.caricaProfiloUtenteCloud(email);
+            await applicaNuovoSpartito(contenuto);
+            if (email !== 'ospite') {
+                localStorage.setItem('pianoTutorUltimoBrano_' + email, nomePulito);
+                await fetch('https://pythonanywhere.com', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, titolo: nomePulito, contenuto: contenuto })
+                }).catch(() => {});
+                if (typeof window.caricaProfiloUtenteCloud === 'function') await window.caricaProfiloUtenteCloud(email);
+            }
         };
         if (/\.mxl$/i.test(file.name)) reader.readAsDataURL(file);
         else reader.readAsText(file);
