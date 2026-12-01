@@ -452,12 +452,13 @@ function cicloAnimazione(timestamp) {
                 if (!nota.suonata) {
                     nota.suonata = true;
                     suonaNotaSintetica(nota.midi, Math.min(0.8, nota.durata));
-                    if (mappaTasti[nota.midi]) {
-                        mappaTasti[nota.midi].classList.add('premuto');
-                        setTimeout(() => {
-                            if (mappaTasti[nota.midi]) mappaTasti[nota.midi].classList.remove('premuto');
-                        }, Math.min(500, nota.durata * 700));
-                    }
+                if (mappaTasti[nota.midi]) {
+                    const classeMano = nota.mano === 'S' ? 'premuto-S' : 'premuto-D';
+                    mappaTasti[nota.midi].classList.add('premuto', classeMano);
+                    setTimeout(() => {
+                if (mappaTasti[nota.midi]) mappaTasti[nota.midi].classList.remove('premuto', 'premuto-S', 'premuto-D');
+                    }, Math.min(500, nota.durata * 700));
+                }
                 }
             });
 

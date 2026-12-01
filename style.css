@@ -235,4 +235,16 @@ body {
 .tasto-nero.errore {
     background-color: #ef4444 !important;
 }
+.tasto-bianco.premuto-D {
+    background-color: #22c55e;
+}
+.tasto-nero.premuto-D {
+    background-color: #16a34a;
+}
+.tasto-bianco.premuto-S {
+    background-color: #f97316;
+}
+.tasto-nero.premuto-S {
+    background-color: #ea580c;
+}
 
