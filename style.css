@@ -190,11 +190,11 @@ body {
 }
 
 .tasto-bianco.suggerito-D {
-    background-color: #89b4fa;
+    background-color: #22c55e;
 }
 
 .tasto-bianco.suggerito-S {
-    background-color: #cba6f7;
+    background-color: #f97316;
 }
 
 .tasto-nero {
@@ -213,10 +213,26 @@ body {
     background-color: #f38ba8;
 }
 
-.tasto-nero.suggerito-D {
-    background-color: #74c7ec;
+.tasto-nero.suggerito-D,
+.tasto-nero.suggerito-D.premuto {
+    background-color: #16a34a;
 }
 
-.tasto-nero.suggerito-S {
-    background-color: #f5c2e7;
+.tasto-nero.suggerito-S,
+.tasto-nero.suggerito-S.premuto {
+    background-color: #ea580c;
 }
+
+.tasto-bianco.suggerito-D.premuto {
+    background-color: #22c55e;
+}
+
+.tasto-bianco.suggerito-S.premuto {
+    background-color: #f97316;
+}
+
+.tasto-bianco.errore,
+.tasto-nero.errore {
+    background-color: #ef4444 !important;
+}
+
