@@ -999,12 +999,14 @@ if (btnEliminaBrano) {
             const idx = parseInt(val.replace('CLOUD_', ''), 10);
             const brano = window._spartitiCloud[idx];
             if (brano && brano.id && email !== 'ospite') {
-                await fetch('https://pythonanywhere.com', {
+            const urlElimina = "https://" + "granata" + ".pythonanywhere.com" + "/api/piano-elimina-spartito";
+                await fetch(urlElimina, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email: email, id: brano.id })
                 }).catch(() => {});
             }
             window._spartitiCloud.splice(idx, 1);
+                        try { localStorage.setItem('pianoTutorLocali_' + email, JSON.stringify(window._spartitiCloud)); } catch (err) {}
         } else {
             const k = 'pianoTutorBaseNascosti_' + email;
             const nascosti = JSON.parse(localStorage.getItem(k) || '[]');
@@ -1025,14 +1027,19 @@ if (inputFileSpartito) {
         const reader = new FileReader();
         reader.onload = async (ev) => {
             const contenuto = ev.target.result;
+            window._spartitiCloud = window._spartitiCloud.filter(b => b.nome !== nomePulito);
+            window._spartitiCloud.unshift({ id: 'loc_' + Date.now(), nome: nomePulito, xml: contenuto });
+            try { localStorage.setItem('pianoTutorLocali_' + email, JSON.stringify(window._spartitiCloud)); } catch (err) {}
+            aggiornaMenuRecenti();
+            selectBrano.value = 'CLOUD_0';
             await applicaNuovoSpartito(contenuto);
             if (email !== 'ospite') {
                 localStorage.setItem('pianoTutorUltimoBrano_' + email, nomePulito);
-                await fetch('https://pythonanywhere.com', {
+                const urlSalva = "https://" + "granata" + ".pythonanywhere.com" + "/api/piano-salva-spartito";
+                fetch(urlSalva, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email: email, titolo: nomePulito, contenuto: contenuto })
                 }).catch(() => {});
-                if (typeof window.caricaProfiloUtenteCloud === 'function') await window.caricaProfiloUtenteCloud(email);
             }
         };
         if (/\.mxl$/i.test(file.name)) reader.readAsDataURL(file);
@@ -1392,7 +1399,7 @@ controllaSessioneUtente();
 
 // === PULSANTE RIPRISTINA BRANI BASE + SYNC ACCOUNT ISOLATO ===
 (function () {
-    const API = 'https://pythonanywhere.com';
+    const API = "https://" + "granata" + ".pythonanywhere.com";
     let emailAttiva = '';
 
     function emailCorrente() {
