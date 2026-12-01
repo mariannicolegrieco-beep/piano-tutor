@@ -108,59 +108,8 @@ btnMani.addEventListener('click', () => {
     disegnaCascata();
 });
 
-// 2. CARICAMENTO DI QUALSIASI FILE MUSICXML (.xml, .musicxml, .mxl)
-inputSpartito.addEventListener('change', (evento) => {
-    const file = evento.target.files.item(0);
-    if (!file) return;
+// 2. CARICAMENTO SPARTITI GESTITO NELLA SEZIONE PROFILO UTENTE
 
-    const nomePulito = file.name.replace(/\.(xml|musicxml|mxl)$/i, '');
-    testoStato.textContent = "Caricamento di " + file.name + "...";
-    const reader = new FileReader();
-
-    reader.onload = async (e) => {
-        const contenuto = e.target.result;
-        await caricaSpartitoInOSMD(contenuto);
-
-        // Salva subito nel menu rapido (se ci sta) e soprattutto sul Cloud
-        try {
-            let recenti = JSON.parse(localStorage.getItem('pianoTutorRecenti') || '[]');
-            recenti = recenti.filter(r => r.nome !== nomePulito);
-            recenti.unshift({ nome: nomePulito, xml: contenuto });
-            if (recenti.length > 20) recenti = recenti.slice(0, 20);
-            try {
-                localStorage.setItem('pianoTutorRecenti', JSON.stringify(recenti));
-            } catch (quotaErr) {
-                // Se il file è grande (es. >500 KB), tiene in localStorage solo l'ultimo brano
-                localStorage.setItem('pianoTutorRecenti', JSON.stringify([{ nome: nomePulito, xml: contenuto }]));
-            }
-            if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
-            const sel = document.getElementById('selectBranoPronto');
-            if (sel) sel.value = 'RECENTE_0';
-        } catch (err) {
-            console.warn("Memoria locale piena, uso il Cloud:", err);
-        }
-
-        // Salva sul Cloud PythonAnywhere (funziona anche per file grandi!)
-        const emailUtente = localStorage.getItem('pianoTutorEmail') || sessionStorage.getItem('pianoTutorEmail');
-        if (emailUtente) {
-            try {
-                await fetch("https://" + "granata" + ".pythonanywhere.com" + "/api/piano-salva-spartito", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ email: emailUtente, titolo: nomePulito, contenuto: contenuto })
-                });
-            } catch (cloudErr) {
-                console.warn("Errore salvataggio cloud:", cloudErr);
-            }
-        }
-    };
-
-    if (file.name.toLowerCase().endsWith('.mxl')) {
-        reader.readAsBinaryString(file);
-    } else {
-        reader.readAsText(file);
-    }
-});
 
 // 3. COSTRUZIONE TASTIERA (88 TASTI)
 function creaTastiera() {
@@ -239,9 +188,10 @@ async function caricaSpartitoInOSMD(contenutoXml) {
         osmdContainer.style.width = "100%";
         await osmd.load(contenutoXml);
         osmd.zoom = 0.85;
-        osmd.render();
+                osmd.render();
         estraiPassiDaOSMD();
-        vaiAlPasso(0);
+        const passoRipristinato = typeof window.recuperaPassoSalvatoBrano === 'function' ? window.recuperaPassoSalvatoBrano() : 0;
+        vaiAlPasso(passoRipristinato);
         testoStato.textContent = "Spartito pronto (" + passiSpartito.length + " passi)";
     } catch (errore) {
         osmdContainer.innerHTML = "<p style='color:red; padding:20px;'>Errore spartito: " + errore.message + "</p>";
@@ -334,8 +284,35 @@ function vaiAlPasso(nuovoIndice) {
     tempoCorrente = Math.max(0, passoAttuale.tempoInizio - 1.2);
     preparaPassoCorrente();
     centraCursoreOrizzontalmente();
+        if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
     disegnaCascata();
 }
+window.salvaPassoBranoCorrente = function (idx) {
+    try {
+        const u = JSON.parse(localStorage.getItem("pianoTutorUtente") || "null");
+        const email = u && u.email ? u.email.trim().toLowerCase() : "ospite";
+        const sel = document.getElementById("selectBranoPronto");
+        if (!sel || sel.selectedIndex < 0) return;
+        const titolo = sel.options[sel.selectedIndex].textContent.replace(/^[🎵★]\s*/, "").trim();
+        if (!titolo) return;
+        const mappa = JSON.parse(localStorage.getItem("pianoTutorPassi_" + email) || "{}");
+        mappa[titolo] = idx;
+        localStorage.setItem("pianoTutorPassi_" + email, JSON.stringify(mappa));
+        localStorage.setItem("pianoTutorUltimoBrano_" + email, titolo);
+    } catch (e) {}
+};
+
+window.recuperaPassoSalvatoBrano = function () {
+    try {
+        const u = JSON.parse(localStorage.getItem("pianoTutorUtente") || "null");
+        const email = u && u.email ? u.email.trim().toLowerCase() : "ospite";
+        const sel = document.getElementById("selectBranoPronto");
+        if (!sel || sel.selectedIndex < 0) return 0;
+        const titolo = sel.options[sel.selectedIndex].textContent.replace(/^[🎵★]\s*/, "").trim();
+        const mappa = JSON.parse(localStorage.getItem("pianoTutorPassi_" + email) || "{}");
+        return typeof mappa[titolo] === "number" ? mappa[titolo] : 0;
+    } catch (e) { return 0; }
+};
 
 function preparaPassoCorrente() {
     pulisciTastiSuggeriti();
@@ -364,6 +341,7 @@ function preparaPassoCorrente() {
         setTimeout(() => {
             if (inRiproduzione && !modalitaAscolto) {
                 indicePassoCorrente++;
+            if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);               
                 osmd.cursor.next();
                 centraCursoreOrizzontalmente();
                 preparaPassoCorrente();
@@ -377,7 +355,6 @@ function centraCursoreOrizzontalmente() {
     const elCursore = osmd.cursor.cursorElement;
     const rectCursore = elCursore.getBoundingClientRect();
     const rectArea = areaSpartito.getBoundingClientRect();
-
     if (rectCursore.bottom > rectArea.bottom - 20 || rectCursore.top < rectArea.top + 20) {
         areaSpartito.scrollTop += (rectCursore.top - rectArea.top - 40);
     }
@@ -486,6 +463,7 @@ function cicloAnimazione(timestamp) {
 
             if (indicePassoCorrente < passiSpartito.length - 1) {
                 indicePassoCorrente++;
+            if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);   
                 osmd.cursor.next();
                 centraCursoreOrizzontalmente();
             } else {
@@ -657,6 +635,7 @@ function gestisciNotaPremuta(midi) {
             if (noteInAttesa.length === 0) {
                 if (indicePassoCorrente < passiSpartito.length - 1) {
                     indicePassoCorrente++;
+                    if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);    
                     osmd.cursor.next();
                     centraCursoreOrizzontalmente();
                     preparaPassoCorrente();
@@ -951,10 +930,19 @@ async function applicaNuovoSpartito(xmlTesto) {
 
 const selectBrano = document.getElementById('selectBranoPronto');
 const btnEliminaBrano = document.getElementById('btnEliminaBrano');
+window._spartitiCloud = [];
+
+function getEmailProfilo() {
+    try {
+        const u = JSON.parse(localStorage.getItem('pianoTutorUtente') || 'null');
+        return u && u.email ? u.email.trim().toLowerCase() : 'ospite';
+    } catch (e) { return 'ospite'; }
+}
 
 function getBraniBaseVisibili() {
     if (typeof libreriaBrani === 'undefined') return [];
-    const nascosti = JSON.parse(localStorage.getItem('pianoTutorBaseNascosti') || '[]');
+    const email = getEmailProfilo();
+    const nascosti = JSON.parse(localStorage.getItem('pianoTutorBaseNascosti_' + email) || '[]');
     return Object.keys(libreriaBrani).filter(titolo => !nascosti.includes(titolo));
 }
 
@@ -963,52 +951,21 @@ function aggiornaStatoCestino() {
     btnEliminaBrano.style.display = selectBrano.options.length > 1 ? 'inline-block' : 'none';
 }
 
-if (btnEliminaBrano) {
-    btnEliminaBrano.addEventListener('click', async () => {
-        const val = selectBrano.value;
-        if (val.startsWith('RECENTE_')) {
-            const idx = parseInt(val.replace('RECENTE_', ''), 10);
-            const recenti = JSON.parse(localStorage.getItem('pianoTutorRecenti') || '[]');
-            recenti.splice(idx, 1);
-            localStorage.setItem('pianoTutorRecenti', JSON.stringify(recenti));
-        } else {
-            const nascosti = JSON.parse(localStorage.getItem('pianoTutorBaseNascosti') || '[]');
-            if (!nascosti.includes(val)) nascosti.push(val);
-            localStorage.setItem('pianoTutorBaseNascosti', JSON.stringify(nascosti));
-        }
-
-        aggiornaMenuRecenti();
-
-        if (selectBrano.options.length > 0) {
-            const nuovoVal = selectBrano.options.value;
-            selectBrano.value = nuovoVal;
-            if (nuovoVal.startsWith('RECENTE_')) {
-                const recenti = JSON.parse(localStorage.getItem('pianoTutorRecenti') || '[]');
-                if (recenti) await applicaNuovoSpartito(recenti.xml);
-            } else if (typeof libreriaBrani !== 'undefined' && libreriaBrani[nuovoVal]) {
-                await applicaNuovoSpartito(libreriaBrani[nuovoVal]);
-            }
-        }
-    });
-}
-
 function aggiornaMenuRecenti() {
     if (!selectBrano) return;
-    const recenti = JSON.parse(localStorage.getItem('pianoTutorRecenti') || '[]');
     const baseVisibili = getBraniBaseVisibili();
+    const cloudList = Array.isArray(window._spartitiCloud) ? window._spartitiCloud : [];
     selectBrano.innerHTML = '';
-
-    baseVisibili.forEach(titolo => {
+        baseVisibili.forEach(titolo => {
         const opt = document.createElement('option');
         opt.value = titolo;
         opt.textContent = '🎵 ' + titolo;
         selectBrano.appendChild(opt);
     });
-
-    recenti.forEach((brano, idx) => {
+    cloudList.forEach((brano, idx) => {
         const opt = document.createElement('option');
-        opt.value = 'RECENTE_' + idx;
-        opt.textContent = '⭐ ' + brano.nome;
+        opt.value = 'CLOUD_' + idx;
+        opt.textContent = '★ ' + brano.nome;
         selectBrano.appendChild(opt);
     });
     aggiornaStatoCestino();
@@ -1024,56 +981,60 @@ if (selectBrano) {
             innoAllaGioia: "Inno alla Gioia - L. van Beethoven",
             minuettoBach: "Minuetto in Sol Maggiore - J.S. Bach"
         };
-        if (val.startsWith('RECENTE_')) {
-            const idx = parseInt(val.replace('RECENTE_', ''), 10);
-            const recenti = JSON.parse(localStorage.getItem('pianoTutorRecenti') || '[]');
-            if (recenti[idx]) await applicaNuovoSpartito(recenti[idx].xml);
+        if (val.startsWith('CLOUD_')) {
+            const idx = parseInt(val.replace('CLOUD_', ''), 10);
+            const brano = window._spartitiCloud[idx];
+            if (brano && brano.xml) await applicaNuovoSpartito(brano.xml);
         } else if (typeof libreriaBrani !== 'undefined') {
             const chiave = mappaVecchi[val] || val;
             if (libreriaBrani[chiave]) await applicaNuovoSpartito(libreriaBrani[chiave]);
         }
     });
-     if (selectBrano.options.length > 0 && selectBrano.value.startsWith('RECENTE_')) {
-        setTimeout(() => selectBrano.dispatchEvent(new Event('change')), 600);
-    }   
 }
-
+if (btnEliminaBrano) {
+    btnEliminaBrano.addEventListener('click', async () => {
+        const email = getEmailProfilo();
+        const val = selectBrano.value;
+        if (val.startsWith('CLOUD_')) {
+            const idx = parseInt(val.replace('CLOUD_', ''), 10);
+            const brano = window._spartitiCloud[idx];
+            if (brano && brano.id && email !== 'ospite') {
+                await fetch('https://pythonanywhere.com', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, id: brano.id })
+                }).catch(() => {});
+            }
+            window._spartitiCloud.splice(idx, 1);
+        } else {
+            const k = 'pianoTutorBaseNascosti_' + email;
+            const nascosti = JSON.parse(localStorage.getItem(k) || '[]');
+            if (!nascosti.includes(val)) nascosti.push(val);
+            localStorage.setItem(k, JSON.stringify(nascosti));
+        }
+        aggiornaMenuRecenti();
+        if (selectBrano.options.length > 0) selectBrano.dispatchEvent(new Event('change'));
+    });
+}
 const inputFileSpartito = document.getElementById('input-spartito');
 if (inputFileSpartito) {
     inputFileSpartito.addEventListener('change', (e) => {
         const file = e.target.files.item(0);
-        if (!file) return;
+        const email = getEmailProfilo();
+        if (!file || email === 'ospite') return;
         const nomePulito = file.name.replace(/\.(xml|musicxml|mxl)$/i, '');
-        const isMxl = /\.mxl$/i.test(file.name);
         const reader = new FileReader();
-
-        reader.onload = (ev) => {
+        reader.onload = async (ev) => {
             const contenuto = ev.target.result;
-            const valido = (typeof contenuto === 'string') && (
-                contenuto.includes('<score-partwise') ||
-                contenuto.includes('<score-timewise') ||
-                contenuto.startsWith('data:')
-            );
-            if (valido) {
-                try {
-                    let recenti = JSON.parse(localStorage.getItem('pianoTutorRecenti') || '[]');
-                    recenti = recenti.filter(r => r.nome !== nomePulito);
-                    recenti.unshift({ nome: nomePulito, xml: contenuto });
-                    if (recenti.length > 30) recenti = recenti.slice(0, 30);
-                    localStorage.setItem('pianoTutorRecenti', JSON.stringify(recenti));
-                    aggiornaMenuRecenti();
-                    if (selectBrano) selectBrano.value = 'RECENTE_0';
-                } catch (err) {
-                    console.warn('File troppo grande per la memoria rapida del browser');
-                }
-            }
+            await fetch('https://pythonanywhere.com', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email, titolo: nomePulito, contenuto: contenuto })
+            }).catch(() => {});
+            localStorage.setItem('pianoTutorUltimoBrano_' + email, nomePulito);
+            if (typeof window.caricaProfiloUtenteCloud === 'function') await window.caricaProfiloUtenteCloud(email);
         };
-
-        if (isMxl) {
-            reader.readAsDataURL(file);
-        } else {
-            reader.readAsText(file);
-        }
+        if (/\.mxl$/i.test(file.name)) reader.readAsDataURL(file);
+        else reader.readAsText(file);
+        e.target.value = '';
     });
 }
 
@@ -1425,288 +1386,87 @@ controllaSessioneUtente();
     window.addEventListener('load', () => setTimeout(collegaAdminInterno, 300));
 })();
 
-// === PULSANTE RIPRISTINA BRANI BASE ===
+// === PULSANTE RIPRISTINA BRANI BASE + SYNC ACCOUNT ISOLATO ===
 (function () {
-    function creaTastoRipristinaBase() {
+    const API = 'https://pythonanywhere.com';
+    let emailAttiva = '';
+
+    function emailCorrente() {
+        try {
+            const u = JSON.parse(localStorage.getItem('pianoTutorUtente') || 'null');
+            return u && u.email ? u.email.trim().toLowerCase() : '';
+        } catch (e) { return ''; }
+    }
+
+    function aggiornaBtnRipristina() {
         const btnCestino = document.getElementById('btnEliminaBrano');
-        if (!btnCestino || !btnCestino.parentElement || document.getElementById('btn-ripristina-base')) return;
-
-        const btnRipristina = document.createElement('button');
-        btnRipristina.id = 'btn-ripristina-base';
-        btnRipristina.type = 'button';
-        btnRipristina.textContent = '↺ Brani base';
-        btnRipristina.title = 'Mostra di nuovo i brani base predefiniti';
-        btnRipristina.style.cssText = 'padding:5px 9px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#38bdf8;font-size:12px;font-weight:bold;cursor:pointer;margin-left:4px;';
-
-        function aggiornaVisibilita() {
-            const nascosti = JSON.parse(localStorage.getItem('pianoTutorBaseNascosti') || '[]');
-            btnRipristina.style.display = nascosti.length > 0 ? 'inline-block' : 'none';
+        if (!btnCestino || !btnCestino.parentElement) return;
+        let btnRip = document.getElementById('btn-ripristina-base');
+        if (!btnRip) {
+            btnRip = document.createElement('button');
+            btnRip.id = 'btn-ripristina-base';
+            btnRip.type = 'button';
+            btnRip.textContent = '↺ Brani base';
+            btnRip.style.cssText = 'padding:5px 9px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;margin-left:6px;';
+            btnRip.addEventListener('click', () => {
+                const em = emailCorrente();
+                if (em) localStorage.removeItem('pianoTutorBaseNascosti_' + em);
+                if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
+                aggiornaBtnRipristina();
+            });
+            btnCestino.insertAdjacentElement('afterend', btnRip);
         }
-
-        btnRipristina.addEventListener('click', () => {
-            localStorage.removeItem('pianoTutorBaseNascosti');
-            if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
-            aggiornaVisibilita();
-        });
-
-        btnCestino.addEventListener('click', () => setTimeout(aggiornaVisibilita, 100));
-        setInterval(aggiornaVisibilita, 800);
-        btnCestino.insertAdjacentElement('afterend', btnRipristina);
-        aggiornaVisibilita();
+        const nascosti = JSON.parse(localStorage.getItem('pianoTutorBaseNascosti_' + (emailCorrente() || 'ospite')) || '[]');
+        btnRip.style.display = nascosti.length > 0 ? 'inline-block' : 'none';
     }
-
-    window.addEventListener('load', () => setTimeout(creaTastoRipristinaBase, 500));
-})();
-
-// === PROFILI SEPARATI, SYNC CLOUD E RIPRISTINO BRANO + BATTUTA PER OGNI SPARTITO ===
-(function () {
-    const API_BASE = "https://" + "granata" + ".pythonanywhere.com";
-    let emailAttivaCorrente = "";
-    let ultimoPassoSalvato = -1;
-
-    function getEmailReale() {
-        try {
-            const u = JSON.parse(localStorage.getItem("pianoTutorUtente") || "null");
-            if (u && u.email) return u.email.trim().toLowerCase();
-        } catch (e) {}
-        return "";
-    }
-
-    function kRecenti(email) { return "pianoTutorRecenti_" + email; }
-    function kBaseNascosti(email) { return "pianoTutorBaseNascosti_" + email; }
-    function kUltimoStato(email) { return "pianoTutorUltimoStato_" + email; }
-    function kPassiPerBrano(email) { return "pianoTutorPassiBrani_" + email; }
-
-    function getTitoloSelezionato() {
-        const sel = document.getElementById("selectBranoPronto");
-        if (!sel || sel.selectedIndex < 0) return "";
-        const opt = sel.options[sel.selectedIndex];
-        return opt ? opt.textContent.replace(/^[🎵⭐]\s*/, "").trim() : "";
-    }
-
-    function salvaStatoPosizione() {
-        const email = getEmailReale();
-        const titolo = getTitoloSelezionato();
-        if (!email || !titolo) return;
-
-        let passo = 0;
-        if (typeof indicePassoCorrente !== "undefined") passo = indicePassoCorrente;
-        else if (typeof passoCorrente !== "undefined") passo = passoCorrente;
-        else if (typeof indiceCorrente !== "undefined") passo = indiceCorrente;
-
-        localStorage.setItem(kUltimoStato(email), JSON.stringify({ titolo: titolo, passo: passo }));
-
-        try {
-            const mappaPassi = JSON.parse(localStorage.getItem(kPassiPerBrano(email)) || "{}");
-            mappaPassi[titolo] = passo;
-            localStorage.setItem(kPassiPerBrano(email), JSON.stringify(mappaPassi));
-        } catch (e) {}
-    }
-
-    function ripristinaPassoPerBrano(email, titolo) {
-        if (!email || !titolo) return;
-        try {
-            const mappaPassi = JSON.parse(localStorage.getItem(kPassiPerBrano(email)) || "{}");
-            const passoSalvato = mappaPassi[titolo];
-            if (typeof passoSalvato === "number" && passoSalvato > 0) {
-                setTimeout(() => {
-                    if (typeof window.vaiAlPasso === "function") {
-                        ultimoPassoSalvato = passoSalvato;
-                        window.vaiAlPasso(passoSalvato);
-                    }
-                }, 700);
-            }
-        } catch (e) {}
-    }
-
-    if (typeof window.vaiAlPasso === "function" && !window.vaiAlPasso._conSalvataggio) {
-        const originaleVaiAlPasso = window.vaiAlPasso;
-        window.vaiAlPasso = function (idx) {
-            originaleVaiAlPasso.apply(this, arguments);
-            if (typeof idx === "number" && idx !== ultimoPassoSalvato) {
-                ultimoPassoSalvato = idx;
-                salvaStatoPosizione();
-            }
-        };
-        window.vaiAlPasso._conSalvataggio = true;
-    }
-
-    async function caricaProfiloCompleto(email) {
+    window.caricaProfiloUtenteCloud = async function (email) {
         if (!email) return;
-
-        localStorage.setItem("pianoTutorBaseNascosti", localStorage.getItem(kBaseNascosti(email)) || "[]");
-        localStorage.setItem("pianoTutorRecenti", localStorage.getItem(kRecenti(email)) || "[]");
-        if (typeof aggiornaMenuRecenti === "function") aggiornaMenuRecenti();
-
+        window._spartitiCloud = [];
+        if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
+        aggiornaBtnRipristina();
         try {
-            const res = await fetch(API_BASE + "/api/piano-spartiti", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
+            const res = await fetch(API + '/api/piano-spartiti', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email: email })
             });
             const data = await res.json();
             if (data && Array.isArray(data.spartiti)) {
-                const formattati = data.spartiti
+                window._spartitiCloud = data.spartiti
                     .filter(s => s && s.titolo && s.contenuto)
                     .map(s => ({ id: s.id, nome: s.titolo, xml: s.contenuto }));
-
-                window._spartitiCloud = formattati;
-                try {
-                    localStorage.setItem(kRecenti(email), JSON.stringify(formattati));
-                    localStorage.setItem("pianoTutorRecenti", JSON.stringify(formattati));
-                } catch (errQuota) {
-                    localStorage.setItem("pianoTutorRecenti", JSON.stringify(formattati.slice(0, 1)));
-                }
-                if (typeof aggiornaMenuRecenti === "function") aggiornaMenuRecenti();
-
-                const sel = document.getElementById("selectBranoPronto");
-                if (sel && formattati.length > 0) {
-                    Array.from(sel.options).forEach(o => {
-                        if (o.value.startsWith("RECENTE_") || o.value.startsWith("CLOUD_")) o.remove();
-                    });
-                    formattati.forEach((brano, idx) => {
-                        const opt = document.createElement("option");
-                        opt.value = "CLOUD_" + idx;
-                        opt.textContent = "⭐ " + brano.nome;
-                        sel.appendChild(opt);
-                    });
-                }
             }
-        } catch (err) {
-            console.warn("Errore sync cloud:", err);
-        }
-
-        const sel = document.getElementById("selectBranoPronto");
-        if (!sel || sel.options.length === 0) return;
-
-        let statoSalvato = null;
-        try {
-            statoSalvato = JSON.parse(localStorage.getItem(kUltimoStato(email)) || "null");
         } catch (e) {}
-
-        let opzioneTarget = null;
-        if (statoSalvato && statoSalvato.titolo) {
-            opzioneTarget = Array.from(sel.options).find(o => o.textContent.includes(statoSalvato.titolo));
+        if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
+        aggiornaBtnRipristina();
+        const sel = document.getElementById('selectBranoPronto');
+        if (!sel || sel.options.length === 0) return;
+        const ultimo = localStorage.getItem('pianoTutorUltimoBrano_' + email) || '';
+        const opt = Array.from(sel.options).find(o => o.textContent.replace(/^[🎵★]\s*/, '').trim() === ultimo) || sel.options[0];
+        if (opt) { sel.value = opt.value; sel.dispatchEvent(new Event('change')); }
+    };
+    function aggiornaNomeProfiloTitolo() {
+        const h1 = document.querySelector('h1');
+        if (!h1) return;
+        let badge = document.getElementById('badge-nome-utente');
+        if (!badge) {
+            badge = document.createElement('span');
+            badge.id = 'badge-nome-utente';
+            badge.style.cssText = 'font-size:0.65em;font-weight:500;color:#38bdf8;margin-left:10px;background:rgba(56,189,248,0.12);padding:3px 10px;border-radius:999px;border:1px solid rgba(56,189,248,0.3);vertical-align:middle;';
+            h1.appendChild(badge);
         }
-        if (!opzioneTarget) {
-            opzioneTarget = Array.from(sel.options).find(o => o.value.startsWith("CLOUD_") || o.value.startsWith("RECENTE_")) || sel.options;
-        }
-
-        if (opzioneTarget) {
-            sel.value = opzioneTarget.value;
-            sel.dispatchEvent(new Event("change"));
-        }
+        try {
+            const u = JSON.parse(localStorage.getItem('pianoTutorUtente') || 'null');
+            const nome = u && u.nome ? u.nome.trim() : '';
+            badge.textContent = nome ? '👤 ' + nome : '';
+            badge.style.display = nome ? 'inline-block' : 'none';
+        } catch (e) { badge.style.display = 'none'; }
     }
-
-    const inp = document.getElementById("inputSpartito");
-    if (inp) {
-        inp.addEventListener("change", (ev) => {
-            const file = ev.target.files && ev.target.files.item(0);
-            const email = getEmailReale();
-            if (!file || !email) return;
-
-            const nomePulito = file.name.replace(/\.(xml|musicxml|mxl)$/i, "");
-            localStorage.setItem(kUltimoStato(email), JSON.stringify({ titolo: nomePulito, passo: 0 }));
-
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                const contenuto = e.target.result;
-                try {
-                    await fetch(API_BASE + "/api/piano-salva-spartito", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ email: email, titolo: nomePulito, contenuto: contenuto })
-                    });
-                    setTimeout(() => caricaProfiloCompleto(email), 500);
-                } catch (err) {}
-            };
-            if (file.name.toLowerCase().endsWith(".mxl")) reader.readAsBinaryString(file);
-            else reader.readAsText(file);
-        });
-    }
-
-    const selMenu = document.getElementById("selectBranoPronto");
-    if (selMenu) {
-        selMenu.addEventListener("change", async () => {
-            const email = getEmailReale();
-            const titolo = getTitoloSelezionato();
-
-            if (selMenu.value && selMenu.value.startsWith("CLOUD_") && Array.isArray(window._spartitiCloud)) {
-                const idx = parseInt(selMenu.value.replace("CLOUD_", ""), 10);
-                const brano = window._spartitiCloud[idx];
-                if (brano && brano.xml && typeof caricaSpartitoInOSMD === "function") {
-                    await caricaSpartitoInOSMD(brano.xml);
-                }
-            }
-
-            if (email && titolo) {
-                ultimoPassoSalvato = -1;
-                localStorage.setItem(kUltimoStato(email), JSON.stringify({ titolo: titolo, passo: 0 }));
-                ripristinaPassoPerBrano(email, titolo);
-            }
-        });
-    }
-
-    const btnCestino = document.getElementById("btnEliminaBrano");
-    if (btnCestino) {
-        btnCestino.addEventListener("click", () => {
-            const email = getEmailReale();
-            const sel = document.getElementById("selectBranoPronto");
-            if (!email || !sel) return;
-
-            const val = sel.value;
-            if (val && val.startsWith("CLOUD_") && Array.isArray(window._spartitiCloud)) {
-                const idx = parseInt(val.replace("CLOUD_", ""), 10);
-                const brano = window._spartitiCloud[idx];
-                if (brano && brano.id) {
-                    fetch(API_BASE + "/api/piano-elimina-spartito", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ email: email, id: brano.id })
-                    }).catch(() => {});
-                }
-                window._spartitiCloud.splice(idx, 1);
-                const opt = sel.options[sel.selectedIndex];
-                if (opt) opt.remove();
-                if (sel.options.length > 0) sel.dispatchEvent(new Event("change"));
-                return;
-            }
-
-            setTimeout(() => {
-                localStorage.setItem(kRecenti(email), localStorage.getItem("pianoTutorRecenti") || "[]");
-                localStorage.setItem(kBaseNascosti(email), localStorage.getItem("pianoTutorBaseNascosti") || "[]");
-                salvaStatoPosizione();
-            }, 150);
-        }, true);
-    }
-
-    document.addEventListener("click", (e) => {
-        if (e.target && e.target.id === "btn-ripristina-base") {
-            const email = getEmailReale();
-            if (email) {
-                setTimeout(() => {
-                    localStorage.setItem(kBaseNascosti(email), "[]");
-                }, 100);
-            }
-        }
-      setInterval(() => {
-        const email = getEmailReale();
-        if (!email) {
-            if (emailAttivaCorrente !== "") {
-                emailAttivaCorrente = "";
-                window._spartitiCloud = [];
-                localStorage.setItem("pianoTutorRecenti", "[]");
-                localStorage.setItem("pianoTutorBaseNascosti", "[]");
-                if (typeof aggiornaMenuRecenti === "function") aggiornaMenuRecenti();
-            }
-            return;
-        }
-
-        if (email !== emailAttivaCorrente) {
-            emailAttivaCorrente = email;
-            caricaProfiloCompleto(email);
-        }
+    setInterval(() => {
+        const em = emailCorrente();
+        if (!em) { emailAttiva = ''; window._spartitiCloud = []; return; }
+        if (em !== emailAttiva) { emailAttiva = em; window.caricaProfiloUtenteCloud(em); }
+        aggiornaBtnRipristina();
+        aggiornaNomeProfiloTitolo();
     }, 500);
-})();      
-    });
+})();
 
