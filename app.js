@@ -1042,6 +1042,7 @@ if (inputFileSpartito) {
 }
 
 const sliderVelocita = document.getElementById('sliderVelocita');
+
 const testoBpm = document.getElementById('testoBpm');
 if (sliderVelocita && testoBpm) {
     sliderVelocita.addEventListener('input', (e) => {
