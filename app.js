@@ -1482,3 +1482,30 @@ controllaSessioneUtente();
     }, 500);
 })();
 
+// === PULSANTE CAMBIA PASSWORD ACCANTO A ESCI ===
+(function () {
+    const API_BASE = "https://" + "granata" + ".pythonanywhere.com";
+    setInterval(() => {
+        const btnEsci = document.getElementById("btn-logout-piano");
+        if (!btnEsci || document.getElementById("btn-cambia-pass-piano")) return;
+
+        const btnPass = document.createElement("button");
+        btnPass.id = "btn-cambia-pass-piano";
+        btnPass.textContent = "🔑 Password";
+        btnPass.style.cssText = btnEsci.style.cssText + ";margin-right:6px;background:#334155;border:1px solid #475569;";
+        btnPass.onclick = async () => {
+            const nuova = prompt("Inserisci la tua nuova password (minimo 4 caratteri):");
+            if (!nuova || nuova.trim().length < 4) return;
+            const u = JSON.parse(localStorage.getItem("pianoTutorUtente") || "null");
+            if (!u || !u.email) return;
+            const res = await fetch(API_BASE + "/api/piano-cambia-password", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: u.email, nuova_password: nuova.trim() })
+            });
+            const data = await res.json();
+            alert(data.ok ? "✅ Password aggiornata con successo!" : ("❌ " + (data.errore || "Errore")));
+        };
+        btnEsci.parentNode.insertBefore(btnPass, btnEsci);
+    }, 600);
+})();
