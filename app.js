@@ -235,19 +235,15 @@ function estraiPassiDaOSMD() {
             });
         });
         if (noteDelPasso.length > 0) {
-            Array.of('D', 'S').forEach(m => {
-                const noteMano = noteDelPasso.filter(x => x.mano === m).sort((a, b) => a.midi - b.midi);
-                noteMano.forEach((item, idx) => {
-                    if (!item.dito) {
-                        const pos = item.midi % 12;
-                        if (noteMano.length > 1) {
-                            item.dito = m === 'D' ? (idx === 0 ? 1 : (idx === noteMano.length - 1 ? 5 : idx + 2)) : (idx === 0 ? 5 : (idx === noteMano.length - 1 ? 1 : Math.max(2, 5 - idx)));
-                        } else {
-                            item.dito = m === 'D' ? (Array.of(0, 5).includes(pos) ? 1 : (Array.of(2, 7).includes(pos) ? 2 : 3)) : (Array.of(0, 5).includes(pos) ? 5 : (Array.of(2, 7).includes(pos) ? 4 : 3));
-                        }
-                    }
+            if (noteDelPasso.length > 1) {
+                const uniche = new Map();
+                noteDelPasso.forEach(n => {
+                    const prev = uniche.get(n.midi);
+                    if (!prev || n.mano === 'D') uniche.set(n.midi, n);
                 });
-            });
+                noteDelPasso.length = 0;
+                uniche.forEach(v => noteDelPasso.push(v));
+            }
 
             const durataMinimaPasso = Math.min(...noteDelPasso.map(n => n.durata));
             passiSpartito.push({
@@ -259,6 +255,10 @@ function estraiPassiDaOSMD() {
             indice++;
         }
         cursore.next();
+    }
+
+    if (typeof window.calcolaDiteggiaturaBrano === 'function') {
+        window.calcolaDiteggiaturaBrano(passiSpartito);
     }
 
     cursore.reset();
@@ -512,8 +512,8 @@ function disegnaCascata() {
         }
     });
 
-    passiSpartito.forEach((passo, idx) => {
-        if (idx < indicePassoCorrente) return;
+    for (let idx = passiSpartito.length - 1; idx >= indicePassoCorrente; idx--) {
+        const passo = passiSpartito[idx];
 
         const distanzaInSecondi = passo.tempoInizio - tempoCorrente;
         const yFondo = canvas.height - (distanzaInSecondi * velocitaPixelAlSecondo);
@@ -540,22 +540,26 @@ function disegnaCascata() {
                         ctx.fillStyle = nota.mano === 'D' ? "#22c55e" : "#f97316";
                     }
 
-                    const yDisegno = Math.min(yCima, canvas.height - altezzaBlocco);
+                    const altezzaVisiva = Math.max(6, altezzaBlocco - 3);
+                    const yDisegno = Math.min(yCima, canvas.height - altezzaVisiva);
                     ctx.beginPath();
-                    ctx.roundRect(x, yDisegno, larghezza, altezzaBlocco, 6);
+                    ctx.roundRect(x + 1, yDisegno, Math.max(4, larghezza - 2), altezzaVisiva, 5);
                     ctx.fill();
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = "#0f172a";
+                    ctx.stroke();
 
                     if (nota.dito && manoAttiva) {
                         ctx.fillStyle = "#0f172a";
                         ctx.font = "bold 13px sans-serif";
                         ctx.textAlign = "center";
                         ctx.textBaseline = "middle";
-                        ctx.fillText(nota.dito, x + larghezza / 2, yDisegno + altezzaBlocco / 2);
+                        ctx.fillText(nota.dito, x + larghezza / 2, yDisegno + altezzaVisiva / 2);
                     }
                 }
             }
         });
-    });
+    };
 
     Object.entries(mappaTasti).forEach(([midiKey, tasto]) => {
         if (!tastiErroreAttivi[midiKey]) {
