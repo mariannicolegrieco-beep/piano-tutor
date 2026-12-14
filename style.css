@@ -330,3 +330,20 @@ body {
 .btn-chiudi:hover {
     color: #ffffff;
 }
+
+/* MODALITÀ LEGGIO (BARRA CONTROLLI A SCOMPARSA) */
+.barra-superiore.compatta .controlli {
+    display: none;
+}
+
+#titolo-toggle-barra {
+    cursor: pointer;
+    user-select: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#titolo-toggle-barra:hover {
+    opacity: 0.85;
+}

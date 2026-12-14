@@ -41,37 +41,57 @@
   </div>
 
   <header class="barra-superiore">
-    <h1>🎹 Piano Tutor</h1>
+    <h1 id="titolo-toggle-barra" title="Clicca per nascondere/mostrare i controlli">🎹 Piano Tutor <span
+        id="freccia-barra" style="font-size: 0.75rem; opacity: 0.7;">▴</span></h1>
     <div class="controlli">
-      <label for="input-spartito" class="pulsante" style="cursor: pointer;">📂 Carica Spartito</label>
-      <input type="file" id="input-spartito" accept=".xml,.musicxml,.mxl" style="display: none;">
-      <select id="selectBranoPronto" class="pulsante" title="Scegli un brano pronto" style="cursor: pointer;">
-        <option value="innoAllaGioia">🎵 Inno alla Gioia</option>
-        <option value="minuettoBach">🎵 Minuetto in Sol</option>
-        <option value="perElisa">🎵 Per Elisa (Tema)</option>
-      </select>
-      <button id="btnEliminaBrano" class="pulsante" title="Rimuovi questo brano salvato dall'elenco"
-        style="display: none; padding: 6px 9px; background: #991b1b;">🗑️</button>
-      <div class="pulsante" style="display: inline-flex; align-items: center; gap: 5px; cursor: default;">
-        <span>⏱️</span>
-        <input type="range" id="sliderVelocita" min="40" max="160" value="100" style="width: 65px; cursor: pointer;">
-        <span id="testoBpm" style="min-width: 52px;">100 BPM</span>
+      <div class="menu-utente-wrapper" style="position: relative; display: inline-block;">
+        <button id="btn-menu-app" type="button" class="pulsante" title="Menu e Impostazioni">⚙️ Menu ▾</button>
+        <div id="dropdown-menu-app"
+          style="display: none; position: absolute; left: 0; top: 115%; background: #181825; border: 1px solid #45475a; border-radius: 8px; padding: 6px; min-width: 175px; z-index: 9998; box-shadow: 0 8px 20px rgba(0,0,0,0.5); flex-direction: column; gap: 5px;">
+          <button type="button" class="pulsante" style="width: 100%; justify-content: flex-start;"
+            onclick="if(window.apriGuidaPiano) window.apriGuidaPiano(); document.getElementById('dropdown-menu-app').style.display='none';">❓
+            Guida Spartiti & App</button>
+          <a id="btn-pannello-admin" href="https://granata.pythonanywhere.com/piano-admin" target="_blank"
+            class="pulsante"
+            style="display:none; width: 100%; justify-content: flex-start; background:#7c3aed; text-decoration:none;">👑
+            Utenti</a>
+          <button id="btn-logout-piano" type="button" class="pulsante"
+            style="width: 100%; justify-content: flex-start; background:#475569;">🚪 Esci</button>
+        </div>
+        <label for="input-spartito" class="pulsante" style="cursor: pointer;">📂 Carica Spartito</label>
+        <input type="file" id="input-spartito" accept=".xml,.musicxml,.mxl,.mid,.midi" style="display: none;">
+        <select id="selectBranoPronto" class="pulsante" title="Scegli un brano pronto" style="cursor: pointer;">
+          <option value="innoAllaGioia">🎵 Inno alla Gioia</option>
+          <option value="minuettoBach">🎵 Minuetto in Sol</option>
+          <option value="perElisa">🎵 Per Elisa (Tema)</option>
+        </select>
+        <button id="btnEliminaBrano" class="pulsante" title="Rimuovi questo brano salvato dall'elenco"
+          style="display: none; padding: 6px 9px; background: #991b1b;">🗑️</button>
+        <div class="pulsante"
+          style="display: inline-flex; align-items: center; gap: 4px; cursor: default; padding: 3px 7px;">
+          <button id="btn-bpm-meno" type="button" title="Diminuisci di 1 BPM"
+            style="background:#313244; color:#fff; border:none; border-radius:4px; padding:1px 6px; cursor:pointer; font-weight:bold;">-</button>
+          <input type="range" id="sliderVelocita" min="40" max="200" value="100" style="width: 60px; cursor: pointer;">
+          <button id="btn-bpm-piu" type="button" title="Aumenta di 1 BPM"
+            style="background:#313244; color:#fff; border:none; border-radius:4px; padding:1px 6px; cursor:pointer; font-weight:bold;">+</button>
+          <span id="testoBpm" title="Clicca per ripristinare i BPM originali del brano"
+            style="min-width: 56px; text-align: center; cursor: pointer; text-decoration: underline dotted;">100
+            BPM</span>
+        </div>
+
+        <button id="btnMetronomo" class="pulsante" title="Attiva/Disattiva Metronomo">🥁 Metro: OFF</button>
+
+        <button id="btn-play" class="pulsante primario">▶️ Avvia</button>
+        <div style="flex-basis: 100%; height: 0;"></div>
+        <button id="btn-reset" class="pulsante">⏮️ Inizio</button>
+        <button id="btn-indietro" class="pulsante" title="Nota precedente">⏪ -1</button>
+        <button id="btn-avanti" class="pulsante" title="Nota successiva">⏩ +1</button>
+        <button id="btn-mani" class="pulsante">👐 Mani: Entrambe</button>
+        <button id="btn-vista" class="pulsante">📖 Vista: Completa</button>
+        <button id="btn-midi" class="pulsante">🔌 MIDI</button>
+        <button id="btn-mic" class="pulsante">🎙️ Mic</button>
+        <span id="stato-connessione" class="stato">Pronto</span>
       </div>
-
-      <button id="btnMetronomo" class="pulsante" title="Attiva/Disattiva Metronomo">🥁 Metro: OFF</button>
-
-      <button id="btn-play" class="pulsante primario">▶️ Avvia</button>
-      <button id="btn-indietro" class="pulsante" title="Nota precedente">⏮️ -1</button>
-      <button id="btn-avanti" class="pulsante" title="Nota successiva">⏭️ +1</button>
-      <button id="btn-reset" class="pulsante">🔄 Inizio</button>
-      <button id="btn-mani" class="pulsante">👐 Mani: Entrambe</button>
-      <button id="btn-vista" class="pulsante">📖 Vista: Completa</button>
-      <button id="btn-midi" class="pulsante">🔌 MIDI</button>
-      <button id="btn-mic" class="pulsante">🎙️ Mic</button>
-      <span id="stato-connessione" class="stato">Pronto</span>
-      <a id="btn-pannello-admin" href="https://granata.pythonanywhere.com/piano-admin" target="_blank" class="pulsante"
-        style="display:none;background:#7c3aed;text-decoration:none;">👑 Utenti</a>
-      <button id="btn-logout-piano" class="pulsante" style="background:#475569;">Esci</button>
     </div>
   </header>
 
@@ -94,7 +114,34 @@
   </main>
   </div>
   <script src="brano.js"></script>
+  <script src="guida.js"></script>
+  <script src="midi-converter.js"></script>
+  <script src="diteggiatura.js"></script>
   <script src="app.js"></script>
+  <script>
+    const btnMenuApp = document.getElementById('btn-menu-app');
+    const dropdownMenuApp = document.getElementById('dropdown-menu-app');
+    if (btnMenuApp && dropdownMenuApp) {
+      btnMenuApp.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dropdownMenuApp.style.display = dropdownMenuApp.style.display === 'none' ? 'flex' : 'none';
+      });
+      document.addEventListener('click', () => {
+        dropdownMenuApp.style.display = 'none';
+      });
+    }
+    const headerBarra = document.querySelector('.barra-superiore');
+    const titoloToggle = document.getElementById('titolo-toggle-barra');
+    const frecciaBarra = document.getElementById('freccia-barra');
+    if (headerBarra && titoloToggle) {
+      titoloToggle.addEventListener('click', () => {
+        const isCompatta = headerBarra.classList.toggle('compatta');
+        if (frecciaBarra) frecciaBarra.textContent = isCompatta ? '▾' : '▴';
+        window.dispatchEvent(new Event('resize'));
+      });
+    }
+
+  </script>
 </body>
 
 </html>
