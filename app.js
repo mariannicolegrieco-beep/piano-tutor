@@ -564,7 +564,7 @@ function disegnaCascata() {
         const vecchioNum = tasto.querySelector(".num-dito-tasto");
         if (vecchioNum) vecchioNum.remove();
     });
-
+    document.querySelectorAll('.num-dito-tasto').forEach(el => el.remove());
     const passoAttuale = passiSpartito[indicePassoCorrente];
     if (passoAttuale && !modalitaAscolto) {
         passoAttuale.note.forEach(nota => {
