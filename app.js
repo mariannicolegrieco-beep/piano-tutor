@@ -938,7 +938,13 @@ async function applicaNuovoSpartito(xmlTesto) {
     if (typeof xmlTesto === 'string' && xmlTesto.includes('<')) {
         const matchTempo = xmlTesto.match(/tempo="(\d+(\.\d+)?)"/i) || xmlTesto.match(/<per-minute>(\d+)<\/per-minute>/i);
         if (matchTempo) {
-            nuovoBpm = Math.max(40, Math.min(200, Math.round(parseFloat(matchTempo[1]))));
+            let val = parseFloat(matchTempo[1]);
+            if (!/tempo="/i.test(matchTempo[0])) {
+                if (/<beat-unit>half<\/beat-unit>/i.test(xmlTesto)) val *= 2;
+                else if (/<beat-unit>eighth<\/beat-unit>/i.test(xmlTesto)) val *= 0.5;
+                if (/<beat-unit-dot\s*\/?>/i.test(xmlTesto)) val *= 1.5;
+            }
+            nuovoBpm = Math.max(40, Math.min(200, Math.round(val)));
             trovatoTempo = true;
         }
         const matchBeats = xmlTesto.match(/<beats>(\d+)<\/beats>/i);
@@ -968,11 +974,14 @@ async function applicaNuovoSpartito(xmlTesto) {
     }
 
     bpmOriginaleBrano = nuovoBpm;
-    bpmAttuale = nuovoBpm;
+    const chiaveSalvata = typeof getChiaveBpmBrano === 'function' ? getChiaveBpmBrano() : null;
+    const bpmSalvato = chiaveSalvata ? parseInt(localStorage.getItem(chiaveSalvata), 10) : NaN;
+    bpmAttuale = !isNaN(bpmSalvato) ? Math.max(40, Math.min(200, bpmSalvato)) : nuovoBpm;
+
     const sl = document.getElementById('sliderVelocita');
     const tb = document.getElementById('testoBpm');
-    if (sl) sl.value = nuovoBpm;
-    if (tb) tb.textContent = nuovoBpm + ' BPM';
+    if (sl) sl.value = bpmAttuale;
+    if (tb) tb.textContent = bpmAttuale + ' BPM';
     if (metronomoAttivo) aggiornaMetronomo();
 }
 
@@ -1115,11 +1124,21 @@ const testoBpm = document.getElementById('testoBpm');
 const btnBpmMeno = document.getElementById('btn-bpm-meno');
 const btnBpmPiu = document.getElementById('btn-bpm-piu');
 
-function impostaBpmUI(valore) {
+function getChiaveBpmBrano() {
+    const sel = document.getElementById('selectBranoPronto');
+    const testoBrano = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text.trim() : '';
+    return testoBrano ? 'pianoTutorBpm_' + testoBrano : null;
+}
+
+function impostaBpmUI(valore, salvaPreferenza = true) {
     bpmAttuale = Math.max(40, Math.min(200, valore));
     if (sliderVelocita) sliderVelocita.value = bpmAttuale;
     if (testoBpm) testoBpm.textContent = bpmAttuale + ' BPM';
     if (metronomoAttivo) aggiornaMetronomo();
+    if (salvaPreferenza) {
+        const chiave = getChiaveBpmBrano();
+        if (chiave) localStorage.setItem(chiave, String(bpmAttuale));
+    }
 }
 
 if (sliderVelocita) {
@@ -1132,7 +1151,11 @@ if (btnBpmPiu) {
     btnBpmPiu.addEventListener('click', () => impostaBpmUI(bpmAttuale + 1));
 }
 if (testoBpm) {
-    testoBpm.addEventListener('click', () => impostaBpmUI(bpmOriginaleBrano));
+    testoBpm.addEventListener('click', () => {
+        const chiave = getChiaveBpmBrano();
+        if (chiave) localStorage.removeItem(chiave);
+        impostaBpmUI(bpmOriginaleBrano, false);
+    });
 }
 
 const btnMetronomo = document.getElementById('btnMetronomo');
