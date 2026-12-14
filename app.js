@@ -54,7 +54,7 @@ async function richiediResetPassword() {
     const email = prompt("Inserisci l'email con cui ti sei registrato:", campoEmail ? campoEmail.value : "");
     if (!email) return;
     try {
-                const urlReset = "https://" + "granata" + ".pythonanywhere.com" + "/api/piano-richiedi-reset";
+        const urlReset = "https://" + "granata" + ".pythonanywhere.com" + "/api/piano-richiedi-reset";
         const res = await fetch(urlReset, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -188,7 +188,7 @@ async function caricaSpartitoInOSMD(contenutoXml) {
         osmdContainer.style.width = "100%";
         await osmd.load(contenutoXml);
         osmd.zoom = 0.85;
-                osmd.render();
+        osmd.render();
         estraiPassiDaOSMD();
         const passoRipristinato = typeof window.recuperaPassoSalvatoBrano === 'function' ? window.recuperaPassoSalvatoBrano() : 0;
         vaiAlPasso(passoRipristinato);
@@ -284,7 +284,7 @@ function vaiAlPasso(nuovoIndice) {
     tempoCorrente = Math.max(0, passoAttuale.tempoInizio - 1.2);
     preparaPassoCorrente();
     centraCursoreOrizzontalmente();
-        if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
+    if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
     disegnaCascata();
 }
 window.salvaPassoBranoCorrente = function (idx) {
@@ -299,7 +299,7 @@ window.salvaPassoBranoCorrente = function (idx) {
         mappa[titolo] = idx;
         localStorage.setItem("pianoTutorPassi_" + email, JSON.stringify(mappa));
         localStorage.setItem("pianoTutorUltimoBrano_" + email, titolo);
-    } catch (e) {}
+    } catch (e) { }
 };
 
 window.recuperaPassoSalvatoBrano = function () {
@@ -341,7 +341,7 @@ function preparaPassoCorrente() {
         setTimeout(() => {
             if (inRiproduzione && !modalitaAscolto) {
                 indicePassoCorrente++;
-            if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);               
+                if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
                 osmd.cursor.next();
                 centraCursoreOrizzontalmente();
                 preparaPassoCorrente();
@@ -452,19 +452,19 @@ function cicloAnimazione(timestamp) {
                 if (!nota.suonata) {
                     nota.suonata = true;
                     suonaNotaSintetica(nota.midi, Math.min(0.8, nota.durata));
-                if (mappaTasti[nota.midi]) {
-                    const classeMano = nota.mano === 'S' ? 'premuto-S' : 'premuto-D';
-                    mappaTasti[nota.midi].classList.add('premuto', classeMano);
-                    setTimeout(() => {
-                if (mappaTasti[nota.midi]) mappaTasti[nota.midi].classList.remove('premuto', 'premuto-S', 'premuto-D');
-                    }, Math.min(500, nota.durata * 700));
-                }
+                    if (mappaTasti[nota.midi]) {
+                        const classeMano = nota.mano === 'S' ? 'premuto-S' : 'premuto-D';
+                        mappaTasti[nota.midi].classList.add('premuto', classeMano);
+                        setTimeout(() => {
+                            if (mappaTasti[nota.midi]) mappaTasti[nota.midi].classList.remove('premuto', 'premuto-S', 'premuto-D');
+                        }, Math.min(500, nota.durata * 700));
+                    }
                 }
             });
 
             if (indicePassoCorrente < passiSpartito.length - 1) {
                 indicePassoCorrente++;
-            if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);   
+                if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
                 osmd.cursor.next();
                 centraCursoreOrizzontalmente();
             } else {
@@ -636,7 +636,7 @@ function gestisciNotaPremuta(midi) {
             if (noteInAttesa.length === 0) {
                 if (indicePassoCorrente < passiSpartito.length - 1) {
                     indicePassoCorrente++;
-                    if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);    
+                    if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
                     osmd.cursor.next();
                     centraCursoreOrizzontalmente();
                     preparaPassoCorrente();
@@ -957,7 +957,7 @@ function aggiornaMenuRecenti() {
     const baseVisibili = getBraniBaseVisibili();
     const cloudList = Array.isArray(window._spartitiCloud) ? window._spartitiCloud : [];
     selectBrano.innerHTML = '';
-        baseVisibili.forEach(titolo => {
+    baseVisibili.forEach(titolo => {
         const opt = document.createElement('option');
         opt.value = titolo;
         opt.textContent = '🎵 ' + titolo;
@@ -1000,14 +1000,14 @@ if (btnEliminaBrano) {
             const idx = parseInt(val.replace('CLOUD_', ''), 10);
             const brano = window._spartitiCloud[idx];
             if (brano && brano.id && email !== 'ospite') {
-            const urlElimina = "https://" + "granata" + ".pythonanywhere.com" + "/api/piano-elimina-spartito";
+                const urlElimina = "https://" + "granata" + ".pythonanywhere.com" + "/api/piano-elimina-spartito";
                 await fetch(urlElimina, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email: email, id: brano.id })
-                }).catch(() => {});
+                }).catch(() => { });
             }
             window._spartitiCloud.splice(idx, 1);
-                        try { localStorage.setItem('pianoTutorLocali_' + email, JSON.stringify(window._spartitiCloud)); } catch (err) {}
+            try { localStorage.setItem('pianoTutorLocali_' + email, JSON.stringify(window._spartitiCloud)); } catch (err) { }
         } else {
             const k = 'pianoTutorBaseNascosti_' + email;
             const nascosti = JSON.parse(localStorage.getItem(k) || '[]');
@@ -1030,7 +1030,7 @@ if (inputFileSpartito) {
             const contenuto = ev.target.result;
             window._spartitiCloud = window._spartitiCloud.filter(b => b.nome !== nomePulito);
             window._spartitiCloud.unshift({ id: 'loc_' + Date.now(), nome: nomePulito, xml: contenuto });
-            try { localStorage.setItem('pianoTutorLocali_' + email, JSON.stringify(window._spartitiCloud)); } catch (err) {}
+            try { localStorage.setItem('pianoTutorLocali_' + email, JSON.stringify(window._spartitiCloud)); } catch (err) { }
             aggiornaMenuRecenti();
             selectBrano.value = 'CLOUD_0';
             await applicaNuovoSpartito(contenuto);
@@ -1040,7 +1040,7 @@ if (inputFileSpartito) {
                 fetch(urlSalva, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email: email, titolo: nomePulito, contenuto: contenuto })
-                }).catch(() => {});
+                }).catch(() => { });
             }
         };
         if (/\.mxl$/i.test(file.name)) reader.readAsDataURL(file);
@@ -1153,7 +1153,7 @@ if (btnLogout) {
 
 controllaSessioneUtente();
 
- // === GUIDA INTERATTIVA CON RICERCA ===
+// === GUIDA INTERATTIVA CON RICERCA ===
 (function () {
     const sezioniGuida = [
         {
@@ -1185,10 +1185,15 @@ controllaSessioneUtente();
             titolo: "📲 Installare come App a tutto schermo",
             parole: "installa app ipad safari android chrome windows mac icona",
             testo: "Su iPad (Safari): tocca Condividi -> Aggiungi alla schermata Home. Su Android (Chrome): menu ⋮ -> Installa app. Su PC Windows/Mac (Chrome/Edge): clicca l'icona di installazione a destra nella barra degli indirizzi."
+        },
+        {
+            titolo: "🎼 Dove scaricare spartiti e convertire PDF o MIDI",
+            parole: "scaricare spartiti musescore openscore imslp pdf foto midi mid convertire xml musicxml mxl",
+            testo: "L'app legge <strong>SOLO</strong> file MusicXML (<code>.mxl</code>, <code>.musicxml</code>, <code>.xml</code>).<br><br>• <strong>SPARTITI PRONTI:</strong> scaricali da <em>MuseScore</em> (musescore.com &rarr; Download &rarr; MusicXML .mxl, richiede account gratuito o MuseScore Studio) oppure da <em>OpenScore / IMSLP</em>.<br><br>• <strong>DA PDF O FOTO:</strong> installa il programma gratuito <em>MuseScore Studio</em> (musescore.org), vai su <strong>File &rarr; Importa PDF</strong>, controlla le note ed esporta in <strong>File &rarr; Esporta &rarr; MusicXML (.mxl)</strong>.<br><br>• <strong>DA FILE MIDI (.mid):</strong> aprilo in <em>MuseScore Studio</em> ed esportalo in <strong>MusicXML (.mxl)</strong>."
         }
     ];
 
-        function creaGuida() {
+    function creaGuida() {
         const btnEsci = document.getElementById('btn-logout-piano');
         const refBtn = btnEsci || document.getElementById('btn-ascolta') || document.getElementById('btn-play');
         if (!refBtn || !refBtn.parentElement || document.getElementById('btn-guida')) return;
@@ -1264,24 +1269,24 @@ controllaSessioneUtente();
 
     window.addEventListener('load', () => setTimeout(creaGuida, 300));
 })();
- 
+
 // === RICERCA RAPIDA BRANI NEL MENU A TENDINA ===
 (function () {
     function inizializzaRicercaBrani() {
-             const select = document.getElementById('selectBranoPronto');
-     if (!select || !select.parentElement || document.getElementById('cerca-brano-input')) return;
+        const select = document.getElementById('selectBranoPronto');
+        if (!select || !select.parentElement || document.getElementById('cerca-brano-input')) return;
 
-     select.style.minWidth = '200px';
-     select.style.maxWidth = '260px';
-     select.style.color = '#f8fafc';
-     select.style.backgroundColor = '#0f172a';
+        select.style.minWidth = '200px';
+        select.style.maxWidth = '260px';
+        select.style.color = '#f8fafc';
+        select.style.backgroundColor = '#0f172a';
 
-     const inputFiltro = document.createElement('input');
-     inputFiltro.id = 'cerca-brano-input';
-     inputFiltro.type = 'search';
-     inputFiltro.placeholder = '🔍 Cerca...';
-     inputFiltro.title = 'Filtra i brani nella lista';
-     inputFiltro.style.cssText = 'padding:5px 8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:13px;width:105px;margin-right:4px;';
+        const inputFiltro = document.createElement('input');
+        inputFiltro.id = 'cerca-brano-input';
+        inputFiltro.type = 'search';
+        inputFiltro.placeholder = '🔍 Cerca...';
+        inputFiltro.title = 'Filtra i brani nella lista';
+        inputFiltro.style.cssText = 'padding:5px 8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:13px;width:105px;margin-right:4px;';
 
         select.insertAdjacentElement('beforebegin', inputFiltro);
 
@@ -1336,7 +1341,7 @@ controllaSessioneUtente();
         const btnOcchio = document.createElement('button');
         btnOcchio.id = 'btn-occhio-pass';
         btnOcchio.type = 'button';
-       btnOcchio.textContent = '🙈';
+        btnOcchio.textContent = '🙈';
         btnOcchio.title = 'Mostra o nascondi password';
         btnOcchio.style.cssText = 'position:absolute;right:8px;background:transparent;border:none;cursor:pointer;font-size:17px;padding:4px;line-height:1;';
 
@@ -1353,12 +1358,12 @@ controllaSessioneUtente();
 })();
 // === PANNELLO ADMIN INTERNO (SENZA NUOVE FINESTRE O BARRE BIANCHE) ===
 (function () {
-     function collegaAdminInterno() {
-     const btnUtenti = document.getElementById('btn-pannello-admin') || Array.from(document.querySelectorAll('button, a')).find(el => el.textContent && el.textContent.includes('Utenti'));
-     if (!btnUtenti || btnUtenti.dataset.modalePronta) return;
-     btnUtenti.dataset.modalePronta = "1";
-     btnUtenti.removeAttribute('onclick');
-     btnUtenti.onclick = null;
+    function collegaAdminInterno() {
+        const btnUtenti = document.getElementById('btn-pannello-admin') || Array.from(document.querySelectorAll('button, a')).find(el => el.textContent && el.textContent.includes('Utenti'));
+        if (!btnUtenti || btnUtenti.dataset.modalePronta) return;
+        btnUtenti.dataset.modalePronta = "1";
+        btnUtenti.removeAttribute('onclick');
+        btnUtenti.onclick = null;
 
         const urlAdmin = "https://" + "granata" + ".pythonanywhere.com" + "/piano-admin";
 
@@ -1447,7 +1452,7 @@ controllaSessioneUtente();
                     .filter(s => s && s.titolo && s.contenuto)
                     .map(s => ({ id: s.id, nome: s.titolo, xml: s.contenuto }));
             }
-        } catch (e) {}
+        } catch (e) { }
         if (typeof aggiornaMenuRecenti === 'function') aggiornaMenuRecenti();
         aggiornaBtnRipristina();
         const sel = document.getElementById('selectBranoPronto');
@@ -1509,3 +1514,4 @@ controllaSessioneUtente();
         btnEsci.parentNode.insertBefore(btnPass, btnEsci);
     }, 600);
 })();
+
