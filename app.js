@@ -201,12 +201,30 @@ async function caricaSpartitoInOSMD(contenutoXml) {
     }
 }
 
+function cursoreHaNoteReali() {
+    if (!osmd || !osmd.cursor || osmd.cursor.Iterator.EndReached) return false;
+    const voci = osmd.cursor.Iterator.CurrentVoiceEntries;
+    for (let v = 0; v < voci.length; v++) {
+        for (let n = 0; n < voci[v].Notes.length; n++) {
+            if (!voci[v].Notes[n].isRest() && voci[v].Notes[n].Pitch) return true;
+        }
+    }
+    return false;
+}
+
+function spostaCursoreOSMDAvanti() {
+    if (!osmd || !osmd.cursor) return;
+    osmd.cursor.next();
+    while (!osmd.cursor.Iterator.EndReached && !cursoreHaNoteReali()) {
+        osmd.cursor.next();
+    }
+}
+
 function estraiPassiDaOSMD() {
     passiSpartito = Array.of();
     const cursore = osmd.cursor;
     cursore.reset();
 
-    const totaleRighi = (osmd.Sheet && osmd.Sheet.Staves) ? osmd.Sheet.Staves.length : 1;
     let indice = 0;
     let tempoAccumulato = 1.5;
 
@@ -216,20 +234,26 @@ function estraiPassiDaOSMD() {
 
         voci.forEach(voce => {
             const staffObj = voce.ParentStaff;
-            // In OSMD IdInMusicSheet parte da 0 (0 = rigo sopra / Destra, 1 = rigo sotto / Sinistra)
-            const indiceRigo = (staffObj && typeof staffObj.IdInMusicSheet === 'number')
-                ? staffObj.IdInMusicSheet
-                : (staffObj && typeof staffObj.id === 'number' ? staffObj.id - 1 : -1);
+            let isRigoSinistra = false;
+
+            if (staffObj) {
+                const chiave = voce.ParentVoice?.Parent?.Clef || staffObj.Clef;
+                const isChiaveBasso = chiave && (chiave.ClefType === 1 || String(chiave.ClefType).toLowerCase().includes('bass') || chiave.Sign === 'F');
+                const idRigo = typeof staffObj.IdInMusicSheet === 'number' ? staffObj.IdInMusicSheet : (typeof staffObj.id === 'number' ? staffObj.id - 1 : 0);
+                const idParte = staffObj.ParentInstrument?.IdInMusicSheet ?? 0;
+
+                if (isChiaveBasso || idRigo >= 1 || idParte >= 1) {
+                    isRigoSinistra = true;
+                }
+            }
 
             voce.Notes.forEach(nota => {
                 if (!nota.isRest() && nota.Pitch) {
                     const midi = nota.halfTone + 12;
-                    let mano = 'D';
+                    let mano = isRigoSinistra ? 'S' : 'D';
 
-                    if (totaleRighi >= 2 && indiceRigo >= 0) {
-                        mano = (indiceRigo === 0) ? 'D' : 'S';
-                    } else {
-                        mano = (midi < 60) ? 'S' : 'D';
+                    if (!staffObj && midi < 60) {
+                        mano = 'S';
                     }
 
                     const durata = nota.Length ? nota.Length.RealValue * 2.0 : 0.5;
@@ -248,7 +272,18 @@ function estraiPassiDaOSMD() {
         });
 
         if (noteDelPasso.length > 0) {
-            // Evita duplicati solo all'interno della STESSA mano
+            const tutteDestra = noteDelPasso.every(n => n.mano === 'D');
+            if (tutteDestra && noteDelPasso.length >= 2) {
+                noteDelPasso.sort((a, b) => a.midi - b.midi);
+                const span = noteDelPasso[noteDelPasso.length - 1].midi - noteDelPasso[0].midi;
+                if (span > 14) {
+                    const puntoTaglio = (noteDelPasso[0].midi + noteDelPasso[noteDelPasso.length - 1].midi) / 2;
+                    noteDelPasso.forEach(n => {
+                        if (n.midi <= puntoTaglio) n.mano = 'S';
+                    });
+                }
+            }
+
             const uniche = new Map();
             noteDelPasso.forEach(n => {
                 const chiave = `${n.mano}_${n.midi}`;
@@ -268,7 +303,7 @@ function estraiPassiDaOSMD() {
             tempoAccumulato += Math.max(0.45, durataMinimaPasso);
             indice++;
         }
-        cursore.next();
+        spostaCursoreOSMDAvanti();
     }
 
     if (typeof window.calcolaDiteggiaturaBrano === 'function') {
@@ -278,14 +313,17 @@ function estraiPassiDaOSMD() {
     cursore.reset();
     cursore.show();
 }
+
 function vaiAlPasso(nuovoIndice) {
     if (passiSpartito.length === 0) return;
     indicePassoCorrente = Math.max(0, Math.min(passiSpartito.length - 1, nuovoIndice));
 
     const cursore = osmd.cursor;
     cursore.reset();
+    if (!cursoreHaNoteReali()) spostaCursoreOSMDAvanti();
+
     for (let i = 0; i < indicePassoCorrente; i++) {
-        cursore.next();
+        spostaCursoreOSMDAvanti();
     }
     cursore.show();
 
@@ -303,6 +341,7 @@ function vaiAlPasso(nuovoIndice) {
     if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
     disegnaCascata();
 }
+
 window.salvaPassoBranoCorrente = function (idx) {
     try {
         const u = JSON.parse(localStorage.getItem("pianoTutorUtente") || "null");
@@ -358,7 +397,7 @@ function preparaPassoCorrente() {
             if (inRiproduzione && !modalitaAscolto) {
                 indicePassoCorrente++;
                 if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
-                osmd.cursor.next();
+                spostacursoreosmdavanti();
                 centraCursoreOrizzontalmente();
                 preparaPassoCorrente();
             }
@@ -481,7 +520,7 @@ function cicloAnimazione(timestamp) {
             if (indicePassoCorrente < passiSpartito.length - 1) {
                 indicePassoCorrente++;
                 if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
-                osmd.cursor.next();
+                spostacursoreosmdavanti();
                 centraCursoreOrizzontalmente();
             } else {
                 setTimeout(() => {
@@ -657,7 +696,7 @@ function gestisciNotaPremuta(midi) {
                 if (indicePassoCorrente < passiSpartito.length - 1) {
                     indicePassoCorrente++;
                     if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
-                    osmd.cursor.next();
+                    spostacursoreosmdavanti();
                     centraCursoreOrizzontalmente();
                     preparaPassoCorrente();
                 } else {
