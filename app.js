@@ -141,7 +141,7 @@ function creaTastiera() {
             contenitoreTastiera.appendChild(tasto);
         }
 
-        tasto.addEventListener('mousedown', () => { gestisciNotaPremuta(midi); suonaNotaSintetica(midi, 0.45); });
+        tasto.addEventListener('mousedown', () => { gestisciNotaPremuta(midi); });
         tasto.addEventListener('mouseup', () => gestisciNotaRilasciata(midi));
         tasto.addEventListener('mouseleave', () => gestisciNotaRilasciata(midi));
 
@@ -153,17 +153,21 @@ function suonaNotaSintetica(midi, durataSec) {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
 
+    const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
-    const volumeBilanciato = Math.max(0.18, Math.min(0.35, 0.35 - ((midi - 21) / 87) * 0.15));
-    gain.gain.setValueAtTime(volumeBilanciato, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durataSec);
+    osc.type = midi < 55 ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), now);
+
+    const vol = midi < 55 ? 0.25 : 0.36;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + durataSec);
+
     osc.connect(gain);
     gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + durataSec);
+    osc.start(now);
+    osc.stop(now + durataSec + 0.02);
 }
 
 // 4. MOTORE SPARTITO PROFESSIONALE (OSMD) E SINCRONIZZAZIONE
@@ -213,10 +217,15 @@ function cursoreHaNoteReali() {
 }
 
 function spostaCursoreOSMDAvanti() {
-    if (!osmd || !osmd.cursor) return;
+    if (!osmd || !osmd.cursor || osmd.cursor.Iterator.EndReached) return;
+    const tempoPrima = osmd.cursor.Iterator.currentTimeStamp ? osmd.cursor.Iterator.currentTimeStamp.RealValue : -1;
     osmd.cursor.next();
+    while (!osmd.cursor.Iterator.EndReached) {
+        const tempoDopo = osmd.cursor.Iterator.currentTimeStamp ? osmd.cursor.Iterator.currentTimeStamp.RealValue : -1;
+        if (tempoDopo > tempoPrima && cursoreHaNoteReali()) break;
+        osmd.cursor.next();
+    }
 }
-
 
 function estraiPassiDaOSMD() {
     passiSpartito = Array.of();
