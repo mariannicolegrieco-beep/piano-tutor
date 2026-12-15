@@ -232,29 +232,17 @@ function estraiPassiDaOSMD() {
         const voci = cursore.Iterator.CurrentVoiceEntries;
         const noteDelPasso = Array.of();
 
-        voci.forEach(voce => {
-            const staffObj = voce.ParentStaff;
-            let isRigoSinistra = false;
-
-            if (staffObj) {
-                const chiave = voce.ParentVoice?.Parent?.Clef || staffObj.Clef;
-                const isChiaveBasso = chiave && (chiave.ClefType === 1 || String(chiave.ClefType).toLowerCase().includes('bass') || chiave.Sign === 'F');
-                const idRigo = typeof staffObj.IdInMusicSheet === 'number' ? staffObj.IdInMusicSheet : (typeof staffObj.id === 'number' ? staffObj.id - 1 : 0);
-                const idParte = staffObj.ParentInstrument?.IdInMusicSheet ?? 0;
-
-                if (isChiaveBasso || idRigo >= 1 || idParte >= 1) {
-                    isRigoSinistra = true;
-                }
-            }
+        voci.forEach((voce, idxVoce) => {
+            const staffObj = voce.ParentStaff || voce.ParentVoice?.Parent;
+            const idRigo = staffObj?.IdInMusicSheet ?? staffObj?.id ?? idxVoce;
+            const isRigoSinistra = (idRigo === 1 || idRigo === 2 && idxVoce > 0 || staffObj?.Clef?.ClefType === 1);
 
             voce.Notes.forEach(nota => {
                 if (!nota.isRest() && nota.Pitch) {
                     const midi = nota.halfTone + 12;
-                    let mano = isRigoSinistra ? 'S' : 'D';
-
-                    if (!staffObj && midi < 60) {
-                        mano = 'S';
-                    }
+                    // Se il rigo è chiaramente il secondo o se è la seconda voce sotto il Do centrale
+                    let mano = (isRigoSinistra || (idxVoce >= 1 && midi < 65)) ? 'S' : 'D';
+                    if (voci.length === 1 && midi < 60) mano = 'S';
 
                     const durata = nota.Length ? nota.Length.RealValue * 2.0 : 0.5;
                     const dito = (nota.Fingering && nota.Fingering.value) ? nota.Fingering.value : null;
@@ -272,16 +260,16 @@ function estraiPassiDaOSMD() {
         });
 
         if (noteDelPasso.length > 0) {
-            const tutteDestra = noteDelPasso.every(n => n.mano === 'D');
-            if (tutteDestra && noteDelPasso.length >= 2) {
-                noteDelPasso.sort((a, b) => a.midi - b.midi);
-                const span = noteDelPasso[noteDelPasso.length - 1].midi - noteDelPasso[0].midi;
-                if (span > 14) {
-                    const puntoTaglio = (noteDelPasso[0].midi + noteDelPasso[noteDelPasso.length - 1].midi) / 2;
-                    noteDelPasso.forEach(n => {
-                        if (n.midi <= puntoTaglio) n.mano = 'S';
-                    });
-                }
+            // Controllo anatomico assoluto: una singola mano non può suonare due note distanti più di un'ottava (12 semitoni)
+            noteDelPasso.sort((a, b) => a.midi - b.midi);
+            const minMidi = noteDelPasso[0].midi;
+            const maxMidi = noteDelPasso[noteDelPasso.length - 1].midi;
+
+            if (noteDelPasso.length >= 2 && (maxMidi - minMidi) > 12) {
+                const centro = (minMidi + maxMidi) / 2;
+                noteDelPasso.forEach(n => {
+                    n.mano = (n.midi <= centro) ? 'S' : 'D';
+                });
             }
 
             const uniche = new Map();
