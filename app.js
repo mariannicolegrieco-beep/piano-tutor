@@ -206,6 +206,7 @@ function estraiPassiDaOSMD() {
     const cursore = osmd.cursor;
     cursore.reset();
 
+    const totaleRighi = (osmd.Sheet && osmd.Sheet.Staves) ? osmd.Sheet.Staves.length : 1;
     let indice = 0;
     let tempoAccumulato = 1.5;
 
@@ -215,14 +216,25 @@ function estraiPassiDaOSMD() {
 
         voci.forEach(voce => {
             const staffObj = voce.ParentStaff;
-            const staffNum = staffObj ? (staffObj.IdInMusicSheet ?? staffObj.id ?? staffObj.StaffNumber ?? 0) : 0;
+            // In OSMD IdInMusicSheet parte da 0 (0 = rigo sopra / Destra, 1 = rigo sotto / Sinistra)
+            const indiceRigo = (staffObj && typeof staffObj.IdInMusicSheet === 'number')
+                ? staffObj.IdInMusicSheet
+                : (staffObj && typeof staffObj.id === 'number' ? staffObj.id - 1 : -1);
 
             voce.Notes.forEach(nota => {
                 if (!nota.isRest() && nota.Pitch) {
                     const midi = nota.halfTone + 12;
-                    const mano = (staffNum === 1 || (staffNum === 2 && staffObj?.IdInMusicSheet === undefined) || midi < 60) ? 'S' : 'D';
+                    let mano = 'D';
+
+                    if (totaleRighi >= 2 && indiceRigo >= 0) {
+                        mano = (indiceRigo === 0) ? 'D' : 'S';
+                    } else {
+                        mano = (midi < 60) ? 'S' : 'D';
+                    }
+
                     const durata = nota.Length ? nota.Length.RealValue * 2.0 : 0.5;
                     const dito = (nota.Fingering && nota.Fingering.value) ? nota.Fingering.value : null;
+
                     noteDelPasso.push({
                         midi: midi,
                         mano: mano,
@@ -234,16 +246,18 @@ function estraiPassiDaOSMD() {
                 }
             });
         });
+
         if (noteDelPasso.length > 0) {
-            if (noteDelPasso.length > 1) {
-                const uniche = new Map();
-                noteDelPasso.forEach(n => {
-                    const prev = uniche.get(n.midi);
-                    if (!prev || n.mano === 'D') uniche.set(n.midi, n);
-                });
-                noteDelPasso.length = 0;
-                uniche.forEach(v => noteDelPasso.push(v));
-            }
+            // Evita duplicati solo all'interno della STESSA mano
+            const uniche = new Map();
+            noteDelPasso.forEach(n => {
+                const chiave = `${n.mano}_${n.midi}`;
+                if (!uniche.has(chiave)) {
+                    uniche.set(chiave, n);
+                }
+            });
+            noteDelPasso.length = 0;
+            uniche.forEach(v => noteDelPasso.push(v));
 
             const durataMinimaPasso = Math.min(...noteDelPasso.map(n => n.durata));
             passiSpartito.push({
