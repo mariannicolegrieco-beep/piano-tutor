@@ -665,12 +665,15 @@ function gestisciNotaPremuta(midi) {
     if (modalitaAscolto) return;
 
     const passoAttuale = passiSpartito.at(indicePassoCorrente);
-    const notaRaggiungibile = passoAttuale && (tempoCorrente >= passoAttuale.tempoInizio - 0.35);
 
-    if (passoAttuale && noteInAttesa.length > 0 && notaRaggiungibile) {
+    if (passoAttuale && noteInAttesa.length > 0) {
         const notaTrovata = noteInAttesa.find(n => n.midi === midi && !n.suonata);
 
         if (notaTrovata) {
+            if (tempoCorrente < passoAttuale.tempoInizio) {
+                tempoCorrente = passoAttuale.tempoInizio;
+            }
+
             if (mappaTasti[midi]) {
                 mappaTasti[midi].style.backgroundColor = '';
                 mappaTasti[midi].classList.add('premuto');
@@ -693,22 +696,18 @@ function gestisciNotaPremuta(midi) {
                 }
             }
             disegnaCascata();
-        } else {
+            return;
+        } else if (inRiproduzione) {
             mostraErroreSulTasto(midi);
-        }
-    } else {
-        if (inRiproduzione && passoAttuale && noteInAttesa.length > 0) {
-            const faParteDelPasso = noteInAttesa.some(n => n.midi === midi);
-            if (!faParteDelPasso) {
-                mostraErroreSulTasto(midi);
-                return;
-            }
-        }
-        if (mappaTasti[midi]) {
-            mappaTasti[midi].classList.add('premuto');
+            return;
         }
     }
+
+    if (mappaTasti[midi]) {
+        mappaTasti[midi].classList.add('premuto');
+    }
 }
+
 
 function gestisciNotaRilasciata(midi) {
     if (mappaTasti[midi]) {
