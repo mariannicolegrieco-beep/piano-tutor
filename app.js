@@ -157,7 +157,7 @@ function suonaNotaSintetica(midi, durataSec) {
     const gain = audioCtx.createGain();
     osc.type = 'triangle';
     osc.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
-    const volumeBilanciato = Math.max(0.05, Math.min(0.4, 0.4 - ((midi - 21) / 87) * 0.32));
+    const volumeBilanciato = Math.max(0.18, Math.min(0.35, 0.35 - ((midi - 21) / 87) * 0.15));
     gain.gain.setValueAtTime(volumeBilanciato, audioCtx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durataSec);
     osc.connect(gain);
@@ -215,10 +215,8 @@ function cursoreHaNoteReali() {
 function spostaCursoreOSMDAvanti() {
     if (!osmd || !osmd.cursor) return;
     osmd.cursor.next();
-    while (!osmd.cursor.Iterator.EndReached && !cursoreHaNoteReali()) {
-        osmd.cursor.next();
-    }
 }
+
 
 function estraiPassiDaOSMD() {
     passiSpartito = Array.of();
@@ -385,7 +383,7 @@ function preparaPassoCorrente() {
             if (inRiproduzione && !modalitaAscolto) {
                 indicePassoCorrente++;
                 if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
-                spostacursoreosmdavanti();
+                spostaCursoreOSMDAvanti();
                 centraCursoreOrizzontalmente();
                 preparaPassoCorrente();
             }
@@ -508,7 +506,7 @@ function cicloAnimazione(timestamp) {
             if (indicePassoCorrente < passiSpartito.length - 1) {
                 indicePassoCorrente++;
                 if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
-                spostacursoreosmdavanti();
+                spostaCursoreOSMDAvanti();
                 centraCursoreOrizzontalmente();
             } else {
                 setTimeout(() => {
@@ -663,6 +661,7 @@ function mostraErroreSulTasto(midi) {
 }
 
 function gestisciNotaPremuta(midi) {
+    suonaNotaSintetica(midi, 0.5);
     if (modalitaAscolto) return;
 
     const passoAttuale = passiSpartito.at(indicePassoCorrente);
@@ -684,7 +683,7 @@ function gestisciNotaPremuta(midi) {
                 if (indicePassoCorrente < passiSpartito.length - 1) {
                     indicePassoCorrente++;
                     if (typeof window.salvaPassoBranoCorrente === 'function') window.salvaPassoBranoCorrente(indicePassoCorrente);
-                    spostacursoreosmdavanti();
+                    spostaCursoreOSMDAvanti();
                     centraCursoreOrizzontalmente();
                     preparaPassoCorrente();
                 } else {
